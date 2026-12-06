@@ -1,0 +1,8 @@
+{
+  "name": "Remix FLi Finance — Facilities \u0026 Repayment",
+  "description": "Facilities, loan \u0026 lease schedules, multi-facility cheque allocation, and repayment tracking for Future Life Investments Limited.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

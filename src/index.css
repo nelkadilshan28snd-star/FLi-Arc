@@ -1,0 +1,12 @@
+﻿@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+.app-root button:focus-visible {
+  outline: 3px solid #D97706;
+  outline-offset: 2px;
+}
+
+.app-root.dark button:focus-visible {
+  outline-color: #FCD34D;
+}

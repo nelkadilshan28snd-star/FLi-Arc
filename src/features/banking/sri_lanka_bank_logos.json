@@ -1,0 +1,61 @@
+{
+  "country": "Sri Lanka",
+  "banks": [
+    {
+      "id": "pan_asia_bank",
+      "name": "Pan Asia Bank",
+      "short_name": "PABC",
+      "website": "https://www.pabcbank.com/",
+      "logo_url": "https://upload.wikimedia.org/wikipedia/commons/1/1e/PAN_ASIA_BANK_LOGO_-_The_Truly_Sri_Lankan_ank.jpg",
+      "logo_source": "Wikimedia Commons"
+    },
+    {
+      "id": "sampath_bank",
+      "name": "Sampath Bank",
+      "short_name": "Sampath",
+      "website": "https://www.sampath.lk/",
+      "logo_url": "https://seeklogo.com/images/S/sampath-bank-plc-logo-3B2E87391B-seeklogo.com.png",
+      "logo_source": "Seeklogo"
+    },
+    {
+      "id": "seylan_bank",
+      "name": "Seylan Bank",
+      "short_name": "Seylan",
+      "website": "https://www.seylan.lk/",
+      "logo_url": "https://www.seylan.lk/modules/csr/images/default_i.jpg",
+      "logo_source": "Seylan Bank official website"
+    },
+    {
+      "id": "boc_bank",
+      "name": "Bank of Ceylon",
+      "short_name": "BOC",
+      "website": "https://www.boc.lk/",
+      "logo_url": "https://www.fdrateslk.com/banks/BOC.png",
+      "logo_source": "FD Rates LK"
+    },
+    {
+      "id": "hnb_bank",
+      "name": "Hatton National Bank",
+      "short_name": "HNB",
+      "website": "https://www.hnb.net/",
+      "logo_url": "https://www.marinasquare.lk/public/uploads/partners_images/1582893504.png",
+      "logo_source": "Marina Square"
+    },
+    {
+      "id": "peoples_bank",
+      "name": "People's Bank",
+      "short_name": "People's Bank",
+      "website": "https://www.peoplesbank.lk/",
+      "logo_url": "https://seeklogo.com/images/P/peoples-bank-logo-63CED1E575-seeklogo.com.png",
+      "logo_source": "Seeklogo"
+    },
+    {
+      "id": "cargills_bank",
+      "name": "Cargills Bank",
+      "short_name": "Cargills",
+      "website": "https://www.cargillsbank.com/",
+      "logo_url": "https://storage.govpay-lgc.auth.lk/govpay-web-storage/financial-institutions/logos/1750321298197-Cargills.jpg",
+      "logo_source": "GovPay"
+    }
+  ]
+}

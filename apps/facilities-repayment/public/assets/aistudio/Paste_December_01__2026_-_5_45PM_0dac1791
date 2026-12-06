@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLi Finance — Facilities & Repayment</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; }
+    .app-shell { max-width: 1320px; margin: 18px auto; padding: 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; }
+    .top-nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; margin-bottom: 16px; }
+    .main-tabs { display: flex; gap: 8px; margin-top: 8px; }
+    .main-tab { padding: 7px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .main-tab.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .btn { padding: 8px 13px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; font-weight: 600; font-size: 13px; cursor: pointer; }
+    .btn-primary { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+    .btn-teal { background: #0f766e; color: #fff; border-color: #0f766e; }
+    .btn-green { background: #15803d; color: #fff; border-color: #15803d; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 13px 15px; }
+    .kpi-label { font-size: 12px; color: #64748b; font-weight: 600; }
+    .kpi-val { font-size: 18px; font-weight: 800; margin: 4px 0; color: #0f172a; }
+    .kpi-sub { font-size: 11px; color: #475569; }
+    .cat-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .cat-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cat-btn { padding: 8px 16px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .cat-btn.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+    .workspace { display: grid; grid-template-columns: 1.05fr 1.65fr; gap: 16px; align-items: start; }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 15px; }
+    .fac-item { padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 9px; cursor: pointer; background: #fff; display: flex; justify-content: space-between; align-items: center; gap: 10px; transition: 0.15s; }
+    .fac-item:hover { border-color: #93c5fd; background: #f8fafc; }
+    .fac-item.selected { border: 2px solid #1d4ed8; background: #eff6ff; }
+    .badge-done { background: #dcfce7; color: #166534; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .badge-rem { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; padding: 12px; margin-bottom: 14px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; text-align: left; color: #334155; font-weight: 700; }
+    .num { text-align: right; }
+    .center { text-align: center; }
+    input, select { padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 13px; background: #fff; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 999; align-items: center; justify-content: center; padding: 16px; }
+    .modal-box { background: #fff; border-radius: 12px; width: 100%; max-width: 680px; padding: 20px; box-shadow: 0 20px 45px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="top-nav">
+      <div>
+        <div style="font-size: 11px; font-weight: 800; color: #2563eb; text-transform: uppercase; letter-spacing: 0.6px;">Future Life Investments Limited &bull; Finance Module</div>
+        <h1 style="margin: 2px 0 0 0; font-size: 22px;">Facilities &amp; Repayment Management</h1>
+        <div class="main-tabs">
+          <button class="main-tab active" onclick="switchMainSection('overview', this)">Facilities &amp; Repayment</button>
+          <button class="main-tab" onclick="switchMainSection('newFacility', this)">+ New Loan / Lease</button>
+          <button class="main-tab" onclick="switchMainSection('summaryReport', this)">Loan &amp; Lease Summary</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+        <button class="btn btn-teal" onclick="openCombinedChequeModal()">+ Combined Cheque (Multi)</button>
+        <button class="btn btn-primary" onclick="exportCSV()">Export Report (CSV)</button>
+        <label class="btn">
+          Import Report (CSV)
+          <input type="file" id="csvImportInput" accept=".csv" style="display:none;" onchange="importCSV(event)" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Summary KPIs -->
+    <div id="kpiGrid" class="kpi-grid"></div>
+
+    <!-- SECTION 1: Facilities & Repayment -->
+    <div id="section-overview">
+      <div class="cat-bar">
+        <div id="categoryTabs" class="cat-tabs"></div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <input id="newCategoryInput" type="text" placeholder="Add category (e.g. Hire Purchase)" />
+          <button class="btn btn-primary" onclick="addCategory()">+ Add Category</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 id="listTitle" style="margin:0; font-size:16px;">Facilities</h3>
+            <span id="listCount" style="font-size:12px; color:#64748b;"></span>
+          </div>
+          <div id="facilityList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <div id="detailPanel" class="card" style="min-height: 380px;">
+          <p style="color:#64748b; margin:0;">Select a Loan, Lease, or facility from the left list to inspect Contract No, Supporting Document, Capital &amp; Interest Schedule, and Payments.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: Add New Loan / Lease with Auto Schedule -->
+    <div id="section-newFacility" class="card" style="display:none;">
+      <h3 style="margin:0 0 12px 0; font-size:17px;">Add New Loan / Lease &amp; Auto-Generate Schedule</h3>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-bottom:12px;">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Category</label>
+          <select id="nfCategory" style="width:100%;"></select>
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Facility ID</label>
+          <input id="nfId" type="text" placeholder="LN-005" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Loan / Lease Name</label>
+          <input id="nfName" type="text" placeholder="Branch Loan - Hatton" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Contract No</label>
+          <input id="nfContract" type="text" placeholder="FLI/CON/2026/005" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Lender / Bank</label>
+          <input id="nfLender" type="text" placeholder="Commercial Bank" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Principal / Capital (Rs.)</label>
+          <input id="nfPrincipal" type="number" step="0.01" placeholder="1200000" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Annual Interest Rate (%)</label>
+          <input id="nfRate" type="number" step="0.01" value="14" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Tenure (Months)</label>
+          <input id="nfMonths" type="number" value="12" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Method</label>
+          <select id="nfMethod" style="width:100%;">
+            <option value="REDUCING">Reducing Balance</option>
+            <option value="FLAT">Flat Rate</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Start Date</label>
+          <input id="nfStart" type="date" value="2026-12-01" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Supporting Document</label>
+          <input id="nfDoc" type="file" style="width:100%;" />
+        </div>
+      </div>
+      <button class="btn btn-green" onclick="createFacility()">Save Facility &amp; Generate Schedule</button>
+    </div>
+
+    <!-- SECTION 3: Loan & Lease Summary Details -->
+    <div id="section-summaryReport" class="card" style="display:none;">
+      <h3 style="margin:0 0 12px 0; font-size:17px;">Loan &amp; Lease Summary Details</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Contract No</th>
+              <th class="num">Principal</th>
+              <th class="num">Remaining Capital</th>
+              <th class="num">Remaining Interest</th>
+              <th class="num">Remaining Total</th>
+              <th class="center">Status</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Combined Cheque Modal for 2, 3, or 4+ Facilities -->
+  <div id="combModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0; font-size:18px;">Single Cheque Across Multiple Loans / Leases</h3>
+        <button class="btn" onclick="closeCombinedChequeModal()">X</button>
+      </div>
+      <p style="margin:0 0 12px 0; font-size:13px; color:#475569;">Enter amounts for 2, 3, or 4 facilities paid with a single cheque.</p>
+      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-bottom:12px;">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700;">Cheque No</label>
+          <input id="chqNo" type="text" placeholder="CHQ-99210" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700;">Cheque Date</label>
+          <input id="chqDate" type="date" value="2026-12-01" style="width:100%;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:700;">Bank</label>
+          <input id="chqBank" type="text" placeholder="BOC / Commercial" style="width:100%;" />
+        </div>
+      </div>
+      <div id="combRows" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #e2e8f0; padding-top:12px;">
+        <div style="font-weight:800; font-size:14px;">Total Cheque: <span id="chqTotalTxt">Rs. 0.00</span></div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="closeCombinedChequeModal()">Cancel</button>
+          <button class="btn btn-teal" onclick="applyCombinedCheque()">Save Single Cheque</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const r2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+    const fmt = (n) => "Rs. " + r2(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    let categories = [
+      { code: "LOAN", name: "Loan" },
+      { code: "LEASE", name: "Lease" }
+    ];
+
+    let facilities = [
+      {
+        id: "LN-001",
+        category: "LOAN",
+        name: "Working Capital Loan - BOC",
+        contractNo: "FLI/CON/LN/2025/001",
+        lender: "Bank of Ceylon",
+        principal: 2400000.00,
+        remainingCapital: 900000.00,
+        remainingInterest: 112500.00,
+        startDate: "2025-03-01",
+        doc: { name: "BOC_Agreement_LN001.pdf", url: "#" },
+        schedule: [
+          { inst: 9, due: "2026-12-01", capital: 100000.00, interest: 11250.00, total: 111250.00, status: "PENDING" },
+          { inst: 10, due: "2027-01-01", capital: 100000.00, interest: 10000.00, total: 110000.00, status: "PENDING" }
+        ],
+        payments: [
+          { date: "2026-11-01", mode: "STANDING_ORDER", ref: "SO-BOC-008", amount: 112500.00, note: "Standing Order" },
+          { date: "2026-11-15", mode: "PDC_CHEQUE", ref: "PDC-30112", amount: 100000.00, note: "PDC Cheque cleared" }
+        ]
+      },
+      {
+        id: "LN-002",
+        category: "LOAN",
+        name: "Branch Loan - Kadawatha",
+        contractNo: "FLI/CON/LN/2024/012",
+        lender: "Sampath Bank",
+        principal: 1000000.00,
+        remainingCapital: 0.00,
+        remainingInterest: 0.00,
+        startDate: "2024-01-10",
+        doc: { name: "Sampath_Settlement_LN002.pdf", url: "#" },
+        schedule: [
+          { inst: 12, due: "2025-01-10", capital: 83333.33, interest: 1166.67, total: 84500.00, status: "PAID" }
+        ],
+        payments: [
+          { date: "2025-01-10", mode: "CASH", ref: "CSH-109", amount: 84500.00, note: "Closed in full" }
+        ]
+      },
+      {
+        id: "LS-001",
+        category: "LEASE",
+        name: "Company Vehicle Lease - Commercial",
+        contractNo: "FLI/CON/LS/2025/004",
+        lender: "Commercial Leasing",
+        principal: 5400000.00,
+        remainingCapital: 3150000.00,
+        remainingInterest: 520000.00,
+        startDate: "2025-04-01",
+        doc: { name: "Commercial_Lease_LS001.pdf", url: "#" },
+        schedule: [
+          { inst: 21, due: "2026-12-01", capital: 150000.00, interest: 38000.00, total: 188000.00, status: "PENDING" }
+        ],
+        payments: [
+          { date: "2026-11-01", mode: "STANDING_ORDER", ref: "SO-COM-020", amount: 188000.00, note: "Monthly Standing Order" }
+        ]
+      }
+    ];
+
+    let activeCategory = "LOAN";
+    let selectedFacilityId = null;
+
+    function switchMainSection(sec, btn) {
+      document.querySelectorAll(".main-tab").forEach((b) => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      document.getElementById("section-overview").style.display = sec === "overview" ? "block" : "none";
+      document.getElementById("section-newFacility").style.display = sec === "newFacility" ? "block" : "none";
+      document.getElementById("section-summaryReport").style.display = sec === "summaryReport" ? "block" : "none";
+      if (sec === "summaryReport") renderSummaryTable();
+      if (sec === "newFacility") populateCategorySelect();
+    }
+
+    function populateCategorySelect() {
+      const sel = document.getElementById("nfCategory");
+      sel.innerHTML = categories.map((c) => `<option value="${c.code}">${c.name}</option>`).join("");
+    }
+
+    function renderKPIs() {
+      const totPrincipal = r2(facilities.reduce((s, f) => s + f.principal, 0));
+      const remCap = r2(facilities.reduce((s, f) => s + f.remainingCapital, 0));
+      const remInt = r2(facilities.reduce((s, f) => s + f.remainingInterest, 0));
+      const remTot = r2(remCap + remInt);
+      const paidTot = r2(facilities.reduce((s, f) => s + (f.payments || []).reduce((ps, p) => ps + p.amount, 0), 0));
+      const doneCount = facilities.filter((f) => r2(f.remainingCapital + f.remainingInterest) <= 0).length;
+
+      const items = [
+        { label: "Total Facilities Value", val: fmt(totPrincipal), sub: `${facilities.length} Loans & Leases` },
+        { label: "Paid to Date", val: fmt(paidTot), sub: "Standing Order / PDC / Cash" },
+        { label: "Remaining Balance", val: fmt(remTot), sub: `Capital: ${fmt(remCap)} | Interest: ${fmt(remInt)}` },
+        { label: "Facility Status", val: `${facilities.length - doneCount} Remaining`, sub: `${doneCount} Completed` }
+      ];
+
+      document.getElementById("kpiGrid").innerHTML = items.map((x) => `
+        <div class="kpi-card">
+          <div class="kpi-label">${x.label}</div>
+          <div class="kpi-val">${x.val}</div>
+          <div class="kpi-sub">${x.sub}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderCategories() {
+      document.getElementById("categoryTabs").innerHTML = categories.map((c) => `
+        <button class="cat-btn ${c.code === activeCategory ? "active" : ""}" onclick="activeCategory='${c.code}'; selectedFacilityId=null; renderAll();">
+          ${c.name}
+        </button>
+      `).join("");
+    }
+
+    function addCategory() {
+      const inp = document.getElementById("newCategoryInput");
+      const name = inp.value.trim();
+      if (!name) return;
+      const code = name.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+      if (!categories.some((c) => c.code === code)) categories.push({ code, name });
+      activeCategory = code;
+      selectedFacilityId = null;
+      inp.value = "";
+      renderAll();
+    }
+
+    function renderFacilityList() {
+      const catObj = categories.find((c) => c.code === activeCategory);
+      const list = facilities.filter((f) => f.category === activeCategory);
+      document.getElementById("listTitle").innerText = `${catObj ? catObj.name : activeCategory} Facilities`;
+      document.getElementById("listCount").innerText = `${list.length} record(s)`;
+
+      if (list.length === 0) {
+        document.getElementById("facilityList").innerHTML = `<div style="padding:14px; color:#64748b; background:#f8fafc; border-radius:8px; font-size:13px;">No ${catObj?.name || activeCategory} records yet.</div>`;
+        return;
+      }
+
+      document.getElementById("facilityList").innerHTML = list.map((f) => {
+        const rem = r2(f.remainingCapital + f.remainingInterest);
+        const done = rem <= 0;
+        const badge = done
+          ? `<span class="badge-done">COMPLETED</span>`
+          : `<span class="badge-rem">REMAINING: ${fmt(rem)}</span>`;
+        return `
+          <div class="fac-item ${f.id === selectedFacilityId ? "selected" : ""}" onclick="selectedFacilityId='${f.id}'; renderDetails();">
+            <div>
+              <div style="font-weight:700; font-size:14px;">${f.name}</div>
+              <div style="font-size:12px; color:#64748b;">${f.id} &bull; ${f.lender}</div>
+            </div>
+            ${badge}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderDetails() {
+      const panel = document.getElementById("detailPanel");
+      const f = facilities.find((x) => x.id === selectedFacilityId);
+      if (!f) {
+        panel.innerHTML = `<p style="color:#64748b; margin:0;">Select a Loan, Lease, or facility from the left list to inspect Contract No, Supporting Document, Capital &amp; Interest Schedule, and Payments.</p>`;
+        return;
+      }
+
+      const rem = r2(f.remainingCapital + f.remainingInterest);
+      const done = rem <= 0;
+
+      const schedHtml = (f.schedule || []).map((s, idx) => `
+        <tr>
+          <td>#${s.inst}</td>
+          <td>${s.due}</td>
+          <td class="num">${fmt(s.capital)}</td>
+          <td class="num">${fmt(s.interest)}</td>
+          <td class="num" style="font-weight:700;">${fmt(s.total)}</td>
+          <td class="center">
+            <button class="btn" style="padding:3px 8px; font-size:11px; background:${s.status === "PAID" ? "#dcfce7" : "#f8fafc"};" onclick="toggleInstallment('${f.id}', ${idx})">${s.status}</button>
+          </td>
+        </tr>
+      `).join("");
+
+      const payHtml = (f.payments || []).map((p) => `
+        <tr>
+          <td>${p.date}</td>
+          <td style="font-weight:700;">${p.mode}</td>
+          <td>${p.ref}</td>
+          <td class="num" style="font-weight:700;">${fmt(p.amount)}</td>
+          <td>${p.note || ""}</td>
+        </tr>
+      `).join("");
+
+      panel.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:start; gap:10px; padding-bottom:10px; border-bottom:1px solid #e2e8f0; margin-bottom:12px;">
+          <div>
+            <h3 style="margin:0; font-size:18px;">${f.name}</h3>
+            <div style="font-size:12px; color:#64748b;">ID: ${f.id} &bull; Lender: ${f.lender} &bull; Start: ${f.startDate}</div>
+          </div>
+          <span class="${done ? "badge-done" : "badge-rem"}">${done ? "COMPLETED" : "REMAINING: " + fmt(rem)}</span>
+        </div>
+
+        <div class="meta-grid">
+          <div><strong>Contract No:</strong> ${f.contractNo}</div>
+          <div>
+            <strong>Supporting Document:</strong>
+            <a href="${f.doc?.url || "#"}" onclick="alert('Document: ${f.doc?.name || "None"}'); return false;" style="color:#1d4ed8; font-weight:700;">${f.doc?.name || "No Document"}</a>
+            <input type="file" style="display:block; margin-top:4px; font-size:11px;" onchange="uploadDoc('${f.id}', event)" />
+          </div>
+          <div><strong>Capital Portion Remaining:</strong> ${fmt(f.remainingCapital)}</div>
+          <div><strong>Interest Portion Remaining:</strong> ${fmt(f.remainingInterest)}</div>
+        </div>
+
+        <div style="background:#f1f5f9; padding:10px 12px; border-radius:9px; margin-bottom:14px;">
+          <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Record Payment (Standing Order / PDC Cheque / Cash)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <select id="pMode">
+              <option value="STANDING_ORDER">Standing Order</option>
+              <option value="PDC_CHEQUE">PDC Cheque</option>
+              <option value="CASH">Cash</option>
+            </select>
+            <input id="pRef" type="text" placeholder="Ref / Cheque / SO No" style="width:150px;" />
+            <input id="pAmt" type="number" step="0.01" placeholder="Amount (Rs.)" style="width:135px;" />
+            <button class="btn btn-primary" onclick="recordPayment('${f.id}')">+ Add Payment</button>
+          </div>
+        </div>
+
+        <h4 style="margin:0 0 6px 0; font-size:14px;">Repayment Schedule (Capital &amp; Interest)</h4>
+        <div style="overflow-x:auto; margin-bottom:14px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Inst</th>
+                <th>Due Date</th>
+                <th class="num">Capital</th>
+                <th class="num">Interest</th>
+                <th class="num">Installment</th>
+                <th class="center">Status</th>
+              </tr>
+            </thead>
+            <tbody>${schedHtml || `<tr><td colspan="6" style="color:#64748b;">No schedule rows</td></tr>`}</tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:0 0 6px 0; font-size:14px;">Payment &amp; Cheque Log</h4>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Mode</th>
+                <th>Reference</th>
+                <th class="num">Amount</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>${payHtml || `<tr><td colspan="5" style="color:#64748b;">No payments yet</td></tr>`}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function uploadDoc(id, ev) {
+      const file = ev.target.files?.[0];
+      const f = facilities.find((x) => x.id === id);
+      if (file && f) {
+        f.doc = { name: file.name, url: URL.createObjectURL(file) };
+        renderDetails();
+      }
+    }
+
+    function toggleInstallment(id, idx) {
+      const f = facilities.find((x) => x.id === id);
+      if (!f || !f.schedule[idx]) return;
+      const row = f.schedule[idx];
+      if (row.status !== "PAID") {
+        row.status = "PAID";
+        f.remainingCapital = r2(Math.max(0, f.remainingCapital - row.capital));
+        f.remainingInterest = r2(Math.max(0, f.remainingInterest - row.interest));
+        f.payments.unshift({
+          date: new Date().toISOString().split("T")[0],
+          mode: "SCHEDULE_PAID",
+          ref: `INST-${row.inst}`,
+          amount: row.total,
+          note: "Schedule installment paid"
+        });
+        renderAll();
+      }
+    }
+
+    function recordPayment(id) {
+      const f = facilities.find((x) => x.id === id);
+      const mode = document.getElementById("pMode").value;
+      const ref = document.getElementById("pRef").value.trim() || "REF-001";
+      const amt = r2(document.getElementById("pAmt").value);
+      if (!f || amt <= 0) return;
+
+      f.payments.unshift({
+        date: new Date().toISOString().split("T")[0],
+        mode,
+        ref,
+        amount: amt,
+        note: `${mode} payment`
+      });
+
+      const rem = r2(f.remainingCapital + f.remainingInterest);
+      if (rem > 0) {
+        const capPart = Math.min(f.remainingCapital, r2(amt * (f.remainingCapital / rem)));
+        const intPart = Math.min(f.remainingInterest, r2(amt - capPart));
+        f.remainingCapital = r2(f.remainingCapital - capPart);
+        f.remainingInterest = r2(f.remainingInterest - intPart);
+      }
+      renderAll();
+    }
+
+    function createFacility() {
+      const cat = document.getElementById("nfCategory").value;
+      const id = document.getElementById("nfId").value.trim() || `FAC-${Date.now().toString().slice(-4)}`;
+      const name = document.getElementById("nfName").value.trim() || id;
+      const contractNo = document.getElementById("nfContract").value.trim() || "-";
+      const lender = document.getElementById("nfLender").value.trim() || "-";
+      const principal = r2(document.getElementById("nfPrincipal").value);
+      const rate = Number(document.getElementById("nfRate").value || 0);
+      const months = Math.max(1, parseInt(document.getElementById("nfMonths").value || "12", 10));
+      const method = document.getElementById("nfMethod").value;
+      const startDate = document.getElementById("nfStart").value || "2026-12-01";
+      const file = document.getElementById("nfDoc").files?.[0];
+
+      if (principal <= 0) return;
+
+      let bal = principal;
+      const monthlyRate = rate / 100 / 12;
+      const emi = method === "REDUCING" && monthlyRate > 0
+        ? r2((principal * monthlyRate * Math.pow(1 + monthlyRate, months)) / (Math.pow(1 + monthlyRate, months) - 1))
+        : r2((principal + principal * (rate / 100) * (months / 12)) / months);
+
+      const sched = [];
+      let totInt = 0;
+      const baseDate = new Date(startDate);
+
+      for (let i = 1; i <= months; i++) {
+        const d = new Date(baseDate);
+        d.setMonth(d.getMonth() + i);
+        const interest = method === "REDUCING" ? r2(bal * monthlyRate) : r2((principal * (rate / 100)) / 12);
+        let capital = method === "REDUCING" ? r2(emi - interest) : r2(principal / months);
+        if (i === months) capital = bal;
+        bal = r2(bal - capital);
+        totInt = r2(totInt + interest);
+        sched.push({
+          inst: i,
+          due: d.toISOString().split("T")[0],
+          capital,
+          interest,
+          total: r2(capital + interest),
+          status: "PENDING"
+        });
+      }
+
+      facilities.unshift({
+        id, category: cat, name, contractNo, lender,
+        principal, remainingCapital: principal, remainingInterest: totInt,
+        startDate,
+        doc: file ? { name: file.name, url: URL.createObjectURL(file) } : { name: "No Document", url: "#" },
+        schedule: sched,
+        payments: []
+      });
+
+      activeCategory = cat;
+      selectedFacilityId = id;
+      switchMainSection("overview", document.querySelector(".main-tab"));
+      renderAll();
+    }
+
+    function openCombinedChequeModal() {
+      document.getElementById("combRows").innerHTML = facilities.map((f) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#f8fafc; padding:8px 10px; border-radius:7px; font-size:12px;">
+          <div><strong>${f.name}</strong> (${f.id}) — Rem: ${fmt(f.remainingCapital + f.remainingInterest)}</div>
+          <input type="number" step="0.01" min="0" data-fid="${f.id}" oninput="calcCombTotal()" placeholder="0.00" style="width:125px; text-align:right;" />
+        </div>
+      `).join("");
+      calcCombTotal();
+      document.getElementById("combModal").style.display = "flex";
+    }
+
+    function closeCombinedChequeModal() {
+      document.getElementById("combModal").style.display = "none";
+    }
+
+    function calcCombTotal() {
+      let tot = 0;
+      document.querySelectorAll("#combRows input[data-fid]").forEach((inp) => { tot = r2(tot + r2(inp.value)); });
+      document.getElementById("chqTotalTxt").innerText = fmt(tot);
+    }
+
+    function applyCombinedCheque() {
+      const chqNo = document.getElementById("chqNo").value.trim() || "CHQ-MULTI";
+      const chqDate = document.getElementById("chqDate").value || new Date().toISOString().split("T")[0];
+      const bank = document.getElementById("chqBank").value.trim();
+
+      document.querySelectorAll("#combRows input[data-fid]").forEach((inp) => {
+        const amt = r2(inp.value);
+        if (amt > 0) {
+          const f = facilities.find((x) => x.id === inp.dataset.fid);
+          if (f) {
+            f.payments.unshift({
+              date: chqDate,
+              mode: "COMBINED_CHEQUE",
+              ref: chqNo,
+              amount: amt,
+              note: `Multi-facility cheque ${bank ? "(" + bank + ")" : ""}`
+            });
+            const rem = r2(f.remainingCapital + f.remainingInterest);
+            if (rem > 0) {
+              const capPart = Math.min(f.remainingCapital, r2(amt * (f.remainingCapital / rem)));
+              const intPart = Math.min(f.remainingInterest, r2(amt - capPart));
+              f.remainingCapital = r2(f.remainingCapital - capPart);
+              f.remainingInterest = r2(f.remainingInterest - intPart);
+            }
+          }
+        }
+      });
+
+      closeCombinedChequeModal();
+      renderAll();
+    }
+
+    function renderSummaryTable() {
+      document.getElementById("summaryTableBody").innerHTML = facilities.map((f) => {
+        const rem = r2(f.remainingCapital + f.remainingInterest);
+        const done = rem <= 0;
+        return `
+          <tr>
+            <td>${f.category}</td>
+            <td>${f.id}</td>
+            <td style="font-weight:700;">${f.name}</td>
+            <td>${f.contractNo}</td>
+            <td class="num">${fmt(f.principal)}</td>
+            <td class="num">${fmt(f.remainingCapital)}</td>
+            <td class="num">${fmt(f.remainingInterest)}</td>
+            <td class="num" style="font-weight:700;">${fmt(rem)}</td>
+            <td class="center"><span class="${done ? "badge-done" : "badge-rem"}">${done ? "COMPLETED" : "REMAINING"}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function exportCSV() {
+      const headers = ["ID", "Category", "Name", "Contract No", "Lender", "Principal", "Remaining Capital", "Remaining Interest", "Remaining Total", "Status"];
+      const lines = [headers.join(",")];
+      facilities.forEach((f) => {
+        const rem = r2(f.remainingCapital + f.remainingInterest);
+        const st = rem <= 0 ? "COMPLETED" : "REMAINING";
+        lines.push([f.id, f.category, `"${f.name}"`, `"${f.contractNo}"`, `"${f.lender}"`, f.principal.toFixed(2), f.remainingCapital.toFixed(2), f.remainingInterest.toFixed(2), rem.toFixed(2), st].join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "FLi_Facilities_Report.csv";
+      a.click();
+    }
+
+    function importCSV(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const rows = String(e.target.result || "").split(/\r?\n/).map((r) => r.trim()).filter(Boolean);
+        for (let i = 1; i < rows.length; i++) {
+          const cols = rows[i].split(",").map((c) => c.replace(/^"|"$/g, "").trim());
+          if (cols.length < 8) continue;
+          const [id, cat, name, contractNo, lender, principal, remCap, remInt] = cols;
+          const catCode = (cat || "LOAN").toUpperCase();
+          if (!categories.some((c) => c.code === catCode)) categories.push({ code: catCode, name: cat || catCode });
+          const existing = facilities.find((x) => x.id === id);
+          const item = {
+            id: id || `FAC-${i}`,
+            category: catCode,
+            name: name || id,
+            contractNo: contractNo || "-",
+            lender: lender || "-",
+            principal: r2(principal),
+            remainingCapital: r2(remCap),
+            remainingInterest: r2(remInt),
+            startDate: "2026-12-01",
+            doc: existing?.doc || { name: "Imported_Doc.pdf", url: "#" },
+            schedule: existing?.schedule || [],
+            payments: existing?.payments || []
+          };
+          if (existing) Object.assign(existing, item);
+          else facilities.push(item);
+        }
+        renderAll();
+      };
+      reader.readAsText(file);
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderCategories();
+      renderFacilityList();
+      renderDetails();
+      renderSummaryTable();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
