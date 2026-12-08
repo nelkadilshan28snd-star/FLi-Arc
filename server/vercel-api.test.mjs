@@ -30,7 +30,10 @@ test('Vercel auth reports missing persistent storage instead of accepting arbitr
 
     assert.equal(response.statusCode, 503);
     assert.equal(response.headers['Cache-Control'], 'no-store');
-    assert.match(JSON.parse(response.body).error, /Neon Postgres database/);
+    assert.equal(
+      JSON.parse(response.body).error,
+      'The server could not complete your request. Please try again later.'
+    );
   } finally {
     if (previousPostgresUrl === undefined) delete process.env.POSTGRES_URL;
     else process.env.POSTGRES_URL = previousPostgresUrl;

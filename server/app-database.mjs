@@ -1520,11 +1520,20 @@ export async function createAppDatabase(options = {}) {
       return true;
     } catch (error) {
       if (error instanceof ApiError) {
+        if (error.status >= 500) {
+          console.error('Application database request failed:', error);
+          jsonResponse(response, error.status, {
+            error: 'The server could not complete your request. Please try again later.'
+          });
+          return true;
+        }
         jsonResponse(response, error.status, { error: error.message });
         return true;
       }
       console.error('Application database request failed:', error);
-      jsonResponse(response, 500, { error: 'The application database request could not be completed.' });
+      jsonResponse(response, 500, {
+        error: 'The server could not complete your request. Please try again later.'
+      });
       return true;
     }
   };

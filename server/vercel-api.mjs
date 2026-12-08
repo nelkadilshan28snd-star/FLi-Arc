@@ -1536,12 +1536,19 @@ export default async function handleVercelApi(request, response) {
     await handleRequestWithDatabase(request, response, route, sql);
   } catch (error) {
     if (error instanceof ApiError) {
+      if (error.status >= 500) {
+        console.error('Vercel application database request failed:', error);
+        jsonResponse(response, error.status, {
+          error: 'The server could not complete your request. Please try again later.'
+        });
+        return;
+      }
       jsonResponse(response, error.status, { error: error.message });
       return;
     }
     console.error('Vercel application database request failed:', error);
     jsonResponse(response, 500, {
-      error: 'The application database request could not be completed. Check the Vercel function logs.'
+      error: 'The server could not complete your request. Please try again later.'
     });
   }
 }

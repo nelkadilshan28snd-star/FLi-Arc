@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { safeReadJson } from "../../../src/safeJson.js";
 import {
   ArrowLeft,
   Building2,
@@ -154,7 +155,7 @@ export default function App() {
     const loadSharedState = async () => {
       try {
         const response = await fetch("/api/app-data?key=facilitiesState", { credentials: "same-origin" });
-        const payload = await response.json();
+        const payload = await safeReadJson(response);
         if (!response.ok) throw new Error(payload.error || "Could not load shared Facilities data.");
         const sharedState = payload.values?.facilitiesState as StoredState | undefined;
         if (
@@ -249,7 +250,7 @@ export default function App() {
             value: { categories, facilities: serializableFacilities },
           }),
         });
-        const payload = await response.json();
+        const payload = await safeReadJson(response);
         if (!response.ok) throw new Error(payload.error || "Could not save shared Facilities data.");
         setServerDataError("");
       } catch (error) {
@@ -267,7 +268,7 @@ export default function App() {
       if (Date.now() - lastLocalSaveAt.current < 1500) return;
       try {
         const response = await fetch("/api/app-data?key=facilitiesState", { credentials: "same-origin" });
-        const payload = await response.json();
+        const payload = await safeReadJson(response);
         if (!response.ok) throw new Error(payload.error || "Could not refresh shared Facilities data.");
         const sharedState = payload.values?.facilitiesState as StoredState | undefined;
         if (

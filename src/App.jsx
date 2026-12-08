@@ -120,6 +120,7 @@ import {
 import { getDueJobScheduleNotifications } from './features/notifications/jobSchedule.js';
 import { PASTED_DAILY_QUOTES } from './dailyQuotes.js';
 import { createAppDataRealtimeClient } from './realtime.js';
+import { safeReadJson } from './safeJson.js';
 import './reminder.css';
 
 async function requestApiPayload(url, options = {}) {
@@ -131,7 +132,7 @@ async function requestApiPayload(url, options = {}) {
       ...options.headers
     }
   });
-  const payload = await response.json();
+  const payload = await safeReadJson(response);
   if (!response.ok) throw new Error(payload.error || 'The server request could not be completed.');
   return payload;
 }
@@ -1601,7 +1602,7 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ key, value })
     });
-    const payload = await response.json();
+    const payload = await safeReadJson(response);
     if (!response.ok) throw new Error(payload.error || 'Could not save application data to the server.');
     return payload;
   }, []);
@@ -1750,7 +1751,7 @@ export default function App() {
       throw new Error('The signed-in account is not part of this application.');
     }
     const response = await fetch('/api/app-data', { credentials: 'same-origin' });
-    const payload = await response.json();
+    const payload = await safeReadJson(response);
     if (!response.ok) throw new Error(payload.error || 'Could not load data from the server database.');
     let values = payload.values || {};
     setPollingSharedAppData(payload.realtime?.status !== 'configured');
@@ -2036,14 +2037,14 @@ export default function App() {
       return;
     }
     const response = await fetch('/api/app-data', { credentials: 'same-origin' });
-    const payload = await response.json();
+    const payload = await safeReadJson(response);
     if (!response.ok) throw new Error(payload.error || 'Could not refresh shared application data.');
     applySharedAppDataKey(key, payload.values || {});
   }, [applySharedAppDataKey, refreshLeaveCalendarData]);
 
   const refreshSharedAppData = useCallback(async () => {
     const response = await fetch('/api/app-data', { credentials: 'same-origin' });
-    const payload = await response.json();
+    const payload = await safeReadJson(response);
     if (!response.ok) throw new Error(payload.error || 'Could not refresh shared application data.');
     const values = payload.values || {};
     for (const key of SHARED_APP_DATA_SYNC_KEYS) {
@@ -2058,7 +2059,7 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ identifier, password })
     });
-    const payload = await response.json();
+    const payload = await safeReadJson(response);
     if (!response.ok) throw new Error(payload.error || 'Unable to sign in.');
     if (payload.mustChangePassword) setForcedPasswordChangeUserId(payload.userId);
     return payload;
@@ -2069,7 +2070,7 @@ export default function App() {
       method: 'POST',
       credentials: 'same-origin'
     });
-    const payload = await response.json();
+    const payload = await safeReadJson(response);
     if (!response.ok) {
       showToast(payload.error || 'Could not sign out. Please try again.');
       return;
@@ -2093,7 +2094,7 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ currentPassword, newPassword })
     });
-    const payload = await response.json();
+    const payload = await safeReadJson(response);
     if (!response.ok) throw new Error(payload.error || 'Could not change your password.');
   }, []);
 
@@ -2104,7 +2105,7 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ userId, temporaryPassword })
     });
-    const payload = await response.json();
+    const payload = await safeReadJson(response);
     if (!response.ok) throw new Error(payload.error || 'Could not reset the employee password.');
   };
 
@@ -2114,7 +2115,7 @@ export default function App() {
       try {
         const response = await fetch('/api/auth/session', { credentials: 'same-origin' });
         if (response.status === 401) return;
-        const payload = await response.json();
+        const payload = await safeReadJson(response);
         if (!response.ok) throw new Error(payload.error || 'Could not verify the sign-in session.');
         if (cancelled) return;
         if (payload.mustChangePassword) {
@@ -8722,7 +8723,7 @@ function WifiQuickDropForm({ darkMode, compact = false, showToast }) {
     const checkConnection = async () => {
       try {
         const response = await fetch('/api/file-drop/status');
-        const result = await response.json().catch(() => ({}));
+        const result = await safeReadJson(response);
         if (!response.ok) throw new Error(result.error || 'The office file-drop service is unavailable.');
         if (active) setServerState('online');
       } catch {
@@ -8746,7 +8747,7 @@ function WifiQuickDropForm({ darkMode, compact = false, showToast }) {
         const response = await fetch('/api/file-drop/files', {
           headers: { Authorization: `Bearer ${accessCode}` }
         });
-        const result = await response.json().catch(() => ({}));
+        const result = await safeReadJson(response);
         if (!response.ok) throw new Error(result.error || 'Could not load shared files.');
         if (active) {
           setFiles(result.files || []);
@@ -8772,7 +8773,7 @@ function WifiQuickDropForm({ darkMode, compact = false, showToast }) {
   }, [accessCode, refreshKey]);
 
   const parseResponse = async response => {
-    const result = await response.json().catch(() => ({}));
+    const result = await safeReadJson(response);
     if (!response.ok) throw new Error(result.error || 'The file-drop request failed.');
     return result;
   };
@@ -8841,7 +8842,7 @@ function WifiQuickDropForm({ darkMode, compact = false, showToast }) {
         headers: { Authorization: `Bearer ${accessCode}` }
       });
       if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
+        const result = await safeReadJson(response);
         throw new Error(result.error || 'Could not download this file.');
       }
       const url = URL.createObjectURL(await response.blob());

@@ -1,13 +1,13 @@
+const SERVER_ERROR_MESSAGE = 'The server could not complete your request. Please try again later.';
+
 export async function safeReadJson(response) {
-  const text = await response.text();
+  let payload;
   try {
-    return JSON.parse(text);
+    payload = JSON.parse(await response.text());
   } catch {
-    const snippet = text.trim().slice(0, 80).replace(/\s+/g, ' ');
-    throw new Error(
-      response.ok
-        ? `Expected JSON but received non-JSON response: ${snippet}`
-        : `Request failed (${response.status}): ${snippet || response.statusText}`
-    );
+    throw new Error(SERVER_ERROR_MESSAGE);
   }
+
+  if (response.status >= 500) throw new Error(SERVER_ERROR_MESSAGE);
+  return payload;
 }
