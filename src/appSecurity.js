@@ -18,7 +18,7 @@ export const PETTY_CASH_JOB = {
 };
 
 export function canViewPettyCash(actor) {
-  return Boolean(actor && (actor.isSuperUser || actor.id === PETTY_CASH_JOB.ownerId));
+  return Boolean(actor && actor.id === PETTY_CASH_JOB.ownerId);
 }
 
 export function isPettyCashLowBalance(job) {
@@ -30,16 +30,16 @@ export function isPettyCashLowBalance(job) {
 }
 
 export function canRequestPettyCashTopUp(actor) {
-  return Boolean(actor && (actor.isSuperUser || actor.id === 'mahasen'));
+  return Boolean(actor && actor.id === 'mahasen');
 }
 
 export function canApprovePettyCashTopUp(actor, request) {
   return Boolean(
     actor &&
     request &&
-    (actor.isSuperUser || actor.id === PETTY_CASH_JOB.approverId) &&
+    actor.id === PETTY_CASH_JOB.approverId &&
     request.approverId === PETTY_CASH_JOB.approverId &&
-    ['mahasen', 'superuser'].includes(request.requesterId) &&
+    request.requesterId === 'mahasen' &&
     request.jobId === PETTY_CASH_JOB.id &&
     request.targetBalance === PETTY_CASH_FLOAT
   );
@@ -88,7 +88,7 @@ function isValidPettyCashTopUpRequest(request) {
     request &&
     typeof request.id === 'string' &&
     request.jobId === PETTY_CASH_JOB.id &&
-    ['mahasen', 'superuser'].includes(request.requesterId) &&
+    request.requesterId === 'mahasen' &&
     request.approverId === PETTY_CASH_JOB.approverId &&
     request.targetBalance === PETTY_CASH_FLOAT &&
     ['pending', 'approved', 'rejected'].includes(request.status) &&
@@ -298,9 +298,7 @@ export function reviewPettyCashTopUp(actor, job, request, decision, reason = '')
 
 export function getPettyCashTopUpRequestsFor(actor, requests) {
   if (!actor || !Array.isArray(requests)) return [];
-  const visibleRequests = actor.isSuperUser
-    ? requests
-    : actor.id === PETTY_CASH_JOB.approverId
+  const visibleRequests = actor.id === PETTY_CASH_JOB.approverId
     ? requests.filter(request => request.approverId === actor.id && request.status === 'pending')
     : actor.id === 'mahasen'
       ? requests.filter(request => request.requesterId === actor.id)
@@ -322,7 +320,7 @@ export function getPettyCashTopUpRequestsFor(actor, requests) {
 
 export function canViewMorningReadiness(actor) {
   if (!actor) return false;
-  return actor.isSuperUser || ['dinithi', 'shani', 'hansi'].includes(actor.id);
+  return ['dinithi', 'shani', 'hansi'].includes(actor.id);
 }
 
 export function canManageMonthEndItems(actor) {
@@ -331,10 +329,6 @@ export function canManageMonthEndItems(actor) {
 
 export function canManageFacilities1414(actor) {
   return Boolean(actor && (actor.isSuperUser || ['nayomi', 'mahasen', 'kanishka', 'hansi', 'rangika'].includes(actor.id)));
-}
-
-export function canEditFinanceGps(actor) {
-  return Boolean(actor && (actor.isSuperUser || ['rangika', 'hansi', 'nayomi'].includes(actor.id)));
 }
 
 export function sanitizeMonthEndItems(items, fallback = []) {
@@ -377,59 +371,18 @@ export function sanitizeMonthEndItems(items, fallback = []) {
   }));
 }
 
-export const MAX_QUICK_LINKS = 100;
-
-export function sanitizeQuickLinks(links) {
-  const invalid = () => {
-    throw new Error('Quick links must be a valid list of up to 100 HTTP or HTTPS portals.');
-  };
-  if (!Array.isArray(links) || links.length > MAX_QUICK_LINKS) invalid();
-
-  const ids = new Set();
-  return links.map(link => {
-    if (!link || typeof link !== 'object' || Array.isArray(link)) invalid();
-    const { id, name, desc, url, tag } = link;
-    if (
-      typeof id !== 'string' || !id.trim() || id.trim().length > 120 ||
-      typeof name !== 'string' || !name.trim() || name.trim().length > 80 ||
-      typeof desc !== 'string' || !desc.trim() || desc.trim().length > 160 ||
-      typeof url !== 'string' || !url.trim() || url.trim().length > 2048 ||
-      typeof tag !== 'string' || !tag.trim() || tag.trim().length > 32 ||
-      ids.has(id.trim())
-    ) invalid();
-
-    let parsedUrl;
-    try {
-      parsedUrl = new URL(url.trim());
-    } catch {
-      invalid();
-    }
-    if (!['http:', 'https:'].includes(parsedUrl.protocol) || !parsedUrl.hostname) invalid();
-    ids.add(id.trim());
-    const isNexoStudio = id.trim() === 'ql-5' || url.trim().includes('nexo-api-client');
-    return {
-      id: id.trim(),
-      name: isNexoStudio ? 'Nexo Studio' : name.trim(),
-      desc: isNexoStudio ? 'Run Bulk Ledger Entries' : desc.trim(),
-      url: parsedUrl.href,
-      tag: tag.trim()
-    };
-  });
-}
-
 export function sanitizeWidgetPreferences(actor, preferences) {
   const defaults = [
-    'greeting',
     'quick-links',
-    'recognition',
+    'wifi-drop',
     'staff-directory',
-    'strategy-achievement',
-    'target-risk',
+    'finance-gps-summary',
     'collectionpulse-summary',
+    'greeting',
     'morning-readiness',
+    'recognition',
     'petty-cash',
-    'calendar',
-    'wifi-drop'
+    'calendar'
   ];
   const hasSavedVisibility = Array.isArray(preferences?.visible);
   const allowed = hasSavedVisibility
@@ -438,26 +391,33 @@ export function sanitizeWidgetPreferences(actor, preferences) {
   const preferenceVersion = Number(preferences?.version || 0);
   if (
     hasSavedVisibility &&
+    preferenceVersion < 1 &&
+    !allowed.includes('staff-directory')
+  ) {
+    allowed.push('staff-directory');
+  }
+  if (
+    hasSavedVisibility &&
+    preferenceVersion < 2 &&
+    !allowed.includes('finance-gps-summary')
+  ) {
+    allowed.push('finance-gps-summary');
+  }
+  if (
+    hasSavedVisibility &&
     preferenceVersion < 3 &&
     !allowed.includes('collectionpulse-summary')
   ) {
     allowed.push('collectionpulse-summary');
   }
-  if (hasSavedVisibility && preferenceVersion < 7) {
-    ['greeting', 'quick-links', 'recognition', 'staff-directory', 'strategy-achievement', 'target-risk', 'collectionpulse-summary', 'wifi-drop'].forEach(id => {
-      if (!allowed.includes(id)) allowed.push(id);
-    });
-  }
   const order = preferences?.order && Array.isArray(preferences.order)
     ? [...new Set(preferences.order.filter(id => defaults.includes(id)))]
     : defaults;
 
-  const completeOrder = preferenceVersion < 7
-    ? defaults
-    : [...order, ...defaults.filter(id => !order.includes(id))];
+  const completeOrder = [...order, ...defaults.filter(id => !order.includes(id))];
 
   return {
-    version: 7,
+    version: 3,
     visible: [...new Set(allowed)].filter(id => id !== 'petty-cash' || canViewPettyCash(actor))
       .filter(id => id !== 'morning-readiness' || canViewMorningReadiness(actor)),
     order: completeOrder.filter(id => id !== 'petty-cash' || canViewPettyCash(actor))
@@ -507,7 +467,7 @@ export function canEditProfile(actor, targetUserId) {
 
 export function createPettyCashPdf(job) {
   const lines = [
-    'FLi Arc - Private Petty Cash Report',
+    'FLi Pinnacle - Private Petty Cash Report',
     `Job: ${job.title}`,
     `Owner: Dinithi Perera`,
     `Balance: LKR ${Number(job.balance).toLocaleString()}`,

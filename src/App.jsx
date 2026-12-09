@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -41,7 +41,6 @@ import {
   RotateCcw,
   Search,
   Send,
-  Settings,
   Shield,
   Sparkles,
   Star,
@@ -70,12 +69,9 @@ import {
   createPettyCashTopUpRequest,
   reviewPettyCashTopUp,
   canViewMorningReadiness,
-  MAX_QUICK_LINKS,
-  sanitizeQuickLinks,
   sanitizeWidgetPreferences,
   canManageMonthEndItems,
   canManageFacilities1414,
-  canEditFinanceGps,
   sanitizeMonthEndItems,
   validateMonthEndDates,
   validateMonthEndTransition,
@@ -92,53 +88,20 @@ import {
 } from './features/staff-directory/staffDirectoryModel.js';
 import FinanceGpsModule from './features/finance-gps/FinanceGpsModule.tsx';
 import PriorityProgressWidget from './features/finance-gps/PriorityProgressWidget.jsx';
-import {
-  DEFAULT_ACTIVITIES as DEFAULT_FINANCE_GPS_ACTIVITIES,
-  DEFAULT_EMPLOYEES as DEFAULT_FINANCE_GPS_EMPLOYEES,
-  FINANCE_GPS_PLAN_VERSION
-} from './features/finance-gps/data/defaultGpsData.ts';
-import { calcEmployeeAnalysis } from './features/finance-gps/utils/compliance.ts';
-import { getTopGpsPerformer } from './features/finance-gps/utils/leaderboard.js';
+import { DEFAULT_ACTIVITIES as DEFAULT_FINANCE_GPS_ACTIVITIES } from './features/finance-gps/data/defaultGpsData.ts';
 import SuperUserConsole from './features/admin/SuperUserConsole.jsx';
 import CollectionPulseModule from './features/collectionpulse/CollectionPulseModule.tsx';
 import CollectionPulseSummaryWidget from './features/collectionpulse/CollectionPulseSummaryWidget.tsx';
-import ReportExportCenter from './features/reports/ReportExportCenter.jsx';
-import TheLittleWaveReminder from './features/hydration/TheLittleWaveReminder.jsx';
-import BankLogo from './features/banking/BankLogo.jsx';
 import {
   getCollectionPulseStorageKey,
   normalizeCollectionPulseReport
 } from './features/collectionpulse/utils/reportStorage.ts';
 import EmployeeAvatar from './features/profile/EmployeeAvatar.jsx';
 import { AVATAR_GENDER_OPTIONS } from './features/profile/employeeAvatar.js';
-import { getSriLankaHolidays } from './features/calendar/sriLankaHolidays.js';
-import {
-  getCalendarItemsForDate,
-  LEAVE_STATUSES,
-  LEAVE_TYPES
-} from './features/leave-management/leaveModel.js';
-import { getDueJobScheduleNotifications } from './features/notifications/jobSchedule.js';
-import { PASTED_DAILY_QUOTES } from './dailyQuotes.js';
-import { createAppDataRealtimeClient } from './realtime.js';
-import { safeReadJson } from './safeJson.js';
 import './reminder.css';
 
-async function requestApiPayload(url, options = {}) {
-  const response = await fetch(url, {
-    credentials: 'same-origin',
-    ...options,
-    headers: {
-      ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      ...options.headers
-    }
-  });
-  const payload = await safeReadJson(response);
-  if (!response.ok) throw new Error(payload.error || 'The server request could not be completed.');
-  return payload;
-}
-
 // ============================================================================
-// 1. INITIAL DATA: FUTURE LIFE INVESTMENTS LIMITED (FLi Arc) TEAM & TREE
+// 1. INITIAL DATA: FUTURE LIFE INVESTMENTS LIMITED (FLi Pinnacle) TEAM & TREE
 // ============================================================================
 
 const INITIAL_USERS = [
@@ -425,7 +388,6 @@ const BRAIN_COLOR_STYLES = {
 };
 
 const INITIAL_QUICK_LINKS = [
-  { id: 'ql-6', name: 'Snap Operations', desc: 'Operations portal', url: 'https://operations.snap.lk/', tag: 'Operations' },
   { id: 'ql-1', name: 'Fused Core System', desc: 'ERP & Core Ledger', url: 'https://fused.fli.lk/auth/login', tag: 'Core' },
   { id: 'ql-2', name: 'FLI Webmail', desc: 'Corporate Zimbra Mail', url: 'https://mail.fli.lk/?loginOp=logout', tag: 'Mail' },
   { id: 'ql-3', name: 'Wealth2 Portal', desc: 'Investment & FD Portal', url: 'https://wealth2.fli.lk/', tag: 'Wealth' },
@@ -436,7 +398,7 @@ const INITIAL_QUICK_LINKS = [
     url: 'https://login.galleryhr.com/Account/Login?ReturnUrl=%2Fconnect%2Fauthorize%2Fcallback%3Fclient_id%3D653efba3-9884-4e26-8228-2b1f0bfe32e1%26redirect_uri%3Dhttps%253A%252F%252Fapp.galleryhr.com%252Fsignin-oidc%26response_type%3Dcode%26scope%3Dopenid%2520profile%2520email%2520tenant_code%2520employee_code%2520employeeid%2520user_code%2520userid%2520IdentityServerApi%2520name%26code_challenge%3Dtb4253m9FaBEy24YSBElHwTWqnqwS2Z2_f3CJB-QeNo%26code_challenge_method%3DS256%26response_mode%3Dform_post%26nonce%3D639307555150238291.YzdiOWEyYjEtNjAxNC00Nzg3LWI0ODItZTQ2NjNlODdlMjQ2YWJmOGVlMmEtZjVjNy00MzlmLWFhZGEtZjIzMzdlNmNjMTgx%26state%3DCfDJ8IxPFlY4ycZPv8bFAcrzkFoKL_cI_-WGzjXDgJF9NtMN8G02z-oNDZCOsfb64cmCu_VBcTomJxcaPy5xq871jTzS1Ln5l-IFyefcWaERuszNPjHEbfTQZ_nlaGx1RwYGj2bxAu8eGyK_GjS50Yc1xXCm5o4yN1ui6zj9KSEV8f486Nf5mMXKo-uV6uIsWOuyB9v67XBEEqlBeE0KMBJEkme6YXc4YZ3iCo8Cd0fWve-JQfRzeFxo-uiow7CYEuiBpPmIzPS4o7Vg6IG9U1jLu69djC7hVdbkQ1FImyHdGR7eSoTzNYKIEYZVAJSUpNOEqnHcpbma7oMwGg0IZoRKSqkimQMYVwZErvDJ5-gpuhhqfK494a0_1FCUK3ysbqkqsypCmDFxMAbZyePxgAJ_S9xd90YkRRySX64t5ODy_ikQsM9lN19IVh51M3z4Zz6vnw%26x-client-SKU%3DID_NET10_0%26x-client-ver%3D8.0.1.0',
     tag: 'HRIS'
   },
-  { id: 'ql-5', name: 'Nexo Studio', desc: 'Run Bulk Ledger Entries', url: 'https://nexo-api-client.vercel.app/', tag: 'Tools' }
+  { id: 'ql-5', name: 'Nexo API Client', desc: 'API Testing & Webhooks', url: 'https://nexo-api-client.vercel.app/', tag: 'Tools' }
 ];
 
 const FLI_GUIDING_PRINCIPLES = [
@@ -451,14 +413,10 @@ const FLI_GUIDING_PRINCIPLES = [
 ];
 
 const DAILY_QUOTES = [
-  { text: 'Precision in numbers builds trust in every decision we make.', author: 'FLi Arc Finance' },
+  { text: 'Precision in numbers builds trust in every decision we make.', author: 'FLi Pinnacle Finance' },
   { text: 'Win together, grow together — every reconciliation balanced is a milestone earned.', author: 'Future Life Investments' },
   { text: 'Chase progress, not perfection. Small disciplined steps close every ledger cleanly.', author: 'FLI Our Pledge #2' },
   { text: 'See it, own it, solve it — proactive ownership turns routine entries into excellence.', author: 'FLI Our Pledge #4' }
-];
-const ALL_DAILY_QUOTES = [
-  ...DAILY_QUOTES,
-  ...PASTED_DAILY_QUOTES.map(text => ({ text, author: '' }))
 ];
 
 const REC_VARIANCE_TAGS = ['Matched', 'Timing Difference', 'Missing Slip', 'CRO / Bank Query'];
@@ -1128,47 +1086,20 @@ function FourStageBadge({ status }) {
 }
 
 // ============================================================================
-// 2. MAIN APPLICATION COMPONENT: FLi Arc Unified Workspace
+// 2. MAIN APPLICATION COMPONENT: FLi Pinnacle Workspace Hub
 // ============================================================================
 
 const PETTY_CASH_STORAGE_KEY = 'fli-petty-cash-state-v1';
 const MONTH_END_STORAGE_KEY = 'fli-month-end-items-v1';
-const FINANCE_GPS_STORAGE_KEY = 'fli-finance-gps-monthly-activities-v1';
-const FINANCE_GPS_SETTINGS_STORAGE_KEY = 'fli-finance-gps-settings-v1';
+const FINANCE_GPS_STORAGE_KEY = 'fli-finance-gps-activities-v1';
 const FINANCE_GPS_NOTES_STORAGE_KEY = 'fli-finance-gps-notes-v1';
 const USER_AVATAR_GENDER_STORAGE_KEY = 'fli-user-avatar-genders-v1';
-const QUICK_LINKS_STORAGE_KEY = 'fli-quick-links-v1';
-const HYDRATION_GLASS_ML = 100;
-const SHARED_APP_DATA_SYNC_KEYS = [
-  'pettyCashState',
-  'monthEndItems',
-  'quickLinks',
-  'financeGpsMonthlyActivities',
-  'financeGpsSettings',
-  'financeGpsManagerNotes',
-  'avatarGenders',
-  'tasks',
-  'bankRecs',
-  'allocatedEntries',
-  'pledgeRatings',
-  'chatGroups',
-  'chatMessages',
-  'ideas',
-  'ideaCategories',
-  'feedbacks',
-  'feedbackCategories',
-  'collectionPulseReport',
-  'waterGlassesByUser'
-];
-const SHARED_APP_DATA_POLL_INTERVAL_MS = 30_000;
 const APP_DATA_STORAGE_KEYS = {
   pettyCashState: PETTY_CASH_STORAGE_KEY,
   monthEndItems: MONTH_END_STORAGE_KEY,
-  financeGpsMonthlyActivities: FINANCE_GPS_STORAGE_KEY,
-  financeGpsSettings: FINANCE_GPS_SETTINGS_STORAGE_KEY,
+  financeGpsActivities: FINANCE_GPS_STORAGE_KEY,
   financeGpsManagerNotes: FINANCE_GPS_NOTES_STORAGE_KEY,
-  avatarGenders: USER_AVATAR_GENDER_STORAGE_KEY,
-  quickLinks: QUICK_LINKS_STORAGE_KEY
+  avatarGenders: USER_AVATAR_GENDER_STORAGE_KEY
 };
 
 function readStoredAppData(key) {
@@ -1179,17 +1110,6 @@ function readStoredAppData(key) {
   } catch (error) {
     console.error(`Unable to read saved application data (${key}).`, error);
     return null;
-  }
-}
-
-function loadQuickLinks() {
-  const saved = readStoredAppData(QUICK_LINKS_STORAGE_KEY);
-  if (saved === null) return sanitizeQuickLinks(INITIAL_QUICK_LINKS);
-  try {
-    return sanitizeQuickLinks(saved);
-  } catch (error) {
-    console.error('Unable to load saved Quick Access links.', error);
-    return sanitizeQuickLinks(INITIAL_QUICK_LINKS);
   }
 }
 
@@ -1219,100 +1139,36 @@ function getDefaultFinanceGpsActivities() {
   return DEFAULT_FINANCE_GPS_ACTIVITIES.map(activity => ({ ...activity }));
 }
 
-function isFinanceGpsActivity(activity) {
-  const priorities = ['P1', 'P2', 'P3', 'P4'];
-  const statuses = ['Not started', 'On track', 'At risk', 'Delayed', 'Completed'];
-  const frequencies = ['Daily', 'Weekly', 'Monthly', 'One-off', 'As per LRA schedule'];
-  return Boolean(
-    activity &&
-    typeof activity.ref === 'string' &&
-    priorities.includes(activity.p) &&
-    typeof activity.strategy === 'string' &&
-    typeof activity.activity === 'string' &&
-    typeof activity.owner === 'string' &&
-    (activity.ownerDetail === undefined || typeof activity.ownerDetail === 'string') &&
-    frequencies.includes(activity.freq) &&
-    typeof activity.due === 'string' &&
-    typeof activity.kpi === 'string' &&
-    typeof activity.evidence === 'string' &&
-    Number.isFinite(activity.target) &&
-    ['%', 'LKR Mn', 'Count'].includes(activity.unit) &&
-    ['latest', 'cumulative', 'average'].includes(activity.calcMode) &&
-    ['dec', 'jan', 'feb', 'mar'].every(month =>
-      activity[month] === null || Number.isFinite(activity[month])
-    ) &&
-    (activity.verified === undefined || typeof activity.verified === 'boolean') &&
-    statuses.includes(activity.status)
-  );
-}
-
 function loadFinanceGpsActivities() {
   if (typeof window === 'undefined') return getDefaultFinanceGpsActivities();
   try {
     const saved = window.localStorage.getItem(FINANCE_GPS_STORAGE_KEY);
     if (saved === null) return getDefaultFinanceGpsActivities();
     const activities = JSON.parse(saved);
-    if (!Array.isArray(activities) || !activities.every(isFinanceGpsActivity)) {
+    const priorities = ['P1', 'P2', 'P3', 'P4'];
+    const statuses = ['Not started', 'On track', 'At risk', 'Delayed', 'Completed'];
+    const frequencies = ['Daily', 'Weekly', 'Monthly', 'One-off', 'As per LRA schedule'];
+    if (!Array.isArray(activities) || !activities.every(activity =>
+      activity &&
+      typeof activity.ref === 'string' &&
+      priorities.includes(activity.p) &&
+      typeof activity.strategy === 'string' &&
+      typeof activity.activity === 'string' &&
+      typeof activity.owner === 'string' &&
+      frequencies.includes(activity.freq) &&
+      statuses.includes(activity.status) &&
+      Number.isFinite(Number(activity.q3)) &&
+      Number.isFinite(Number(activity.q4))
+    )) {
       throw new Error('Saved Finance GPS activity data has an invalid shape.');
     }
-    return activities;
+    return activities.map(activity => ({
+      ...activity,
+      evidenceRef: typeof activity.evidenceRef === 'string' ? activity.evidenceRef : ''
+    }));
   } catch (error) {
     console.error('Unable to load saved Finance GPS activities.', error);
     return getDefaultFinanceGpsActivities();
-  }
-}
-
-function getDefaultFinanceGpsSettings() {
-  return {
-    customEmployees: [...DEFAULT_FINANCE_GPS_EMPLOYEES],
-    customStrategies: { P1: [], P2: [], P3: [], P4: [] },
-    planVersion: FINANCE_GPS_PLAN_VERSION
-  };
-}
-
-function normalizeFinanceGpsSettings(settings) {
-  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
-    throw new Error('Saved Finance GPS settings have an invalid shape.');
-  }
-  const priorities = ['P1', 'P2', 'P3', 'P4'];
-  if (
-    !Array.isArray(settings.customEmployees) ||
-    !settings.customEmployees.every(name => typeof name === 'string') ||
-    !settings.customStrategies ||
-    typeof settings.customStrategies !== 'object' ||
-    Array.isArray(settings.customStrategies)
-  ) {
-    throw new Error('Saved Finance GPS settings have an invalid shape.');
-  }
-  return {
-    customEmployees: settings.customEmployees.filter(name =>
-      name.trim() && !['nipuni', 'janaka'].includes(name.trim().toLowerCase())
-    ),
-    customStrategies: Object.fromEntries(
-      priorities.map(priority => {
-        const strategies = settings.customStrategies[priority] || [];
-        if (!Array.isArray(strategies) || !strategies.every(item => typeof item === 'string')) {
-          throw new Error('Saved Finance GPS strategies have an invalid shape.');
-        }
-        return [priority, strategies];
-      })
-    ),
-    planVersion: typeof settings.planVersion === 'string'
-      ? settings.planVersion
-      : undefined
-  };
-}
-
-function loadFinanceGpsSettings() {
-  if (typeof window === 'undefined') return getDefaultFinanceGpsSettings();
-  try {
-    const saved = window.localStorage.getItem(FINANCE_GPS_SETTINGS_STORAGE_KEY);
-    return saved === null
-      ? getDefaultFinanceGpsSettings()
-      : normalizeFinanceGpsSettings(JSON.parse(saved));
-  } catch (error) {
-    console.error('Unable to load saved Finance GPS settings.', error);
-    return getDefaultFinanceGpsSettings();
   }
 }
 
@@ -1340,17 +1196,11 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState('');
   const [databaseSaveError, setDatabaseSaveError] = useState('');
-  const [realtimeError, setRealtimeError] = useState('');
-  const remoteAppDataValuesRef = useRef({});
-  const lastSyncedAppDataValuesRef = useRef({});
-  const [pollingSharedAppData, setPollingSharedAppData] = useState(false);
   const [forcedPasswordChangeUserId, setForcedPasswordChangeUserId] = useState(null);
   const [appDataLoadedUserId, setAppDataLoadedUserId] = useState(null);
   const [darkMode, setDarkMode] = useState(false);
   const [eyeCareMode, setEyeCareMode] = useState(true);
   const [activeNav, setActiveNav] = useState('dashboard');
-  const [hydrationReminderDismissed, setHydrationReminderDismissed] = useState(true);
-  const hydrationSnoozeTimerRef = useRef(null);
   const [isSidebarHovered, setIsSidebarHovered] = useState(false);
   const [isSidebarPinned, setIsSidebarPinned] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -1387,17 +1237,13 @@ export default function App() {
 
   // Modals & Popovers
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
-  const [dailyQuote, setDailyQuote] = useState(ALL_DAILY_QUOTES[0]);
   const [showWifiPopover, setShowWifiPopover] = useState(false);
-  const [showNotificationsPanel, setShowNotificationsPanel] = useState(false);
   const [showChatWidget, setShowChatWidget] = useState(false);
-  const [showDashboardSettings, setShowDashboardSettings] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
   // Tasks, Month-End & Reconciliations
   const [tasks, setTasks] = useState(INITIAL_TASKS);
   const [financeGpsActivities, setFinanceGpsActivities] = useState(loadFinanceGpsActivities);
-  const [financeGpsSettings, setFinanceGpsSettings] = useState(loadFinanceGpsSettings);
   const [financeGpsManagerNotes, setFinanceGpsManagerNotes] = useState(loadFinanceGpsNotes);
   const [collectionPulseReport, setCollectionPulseReport] = useState(null);
   const [monthEndItems, setMonthEndItems] = useState(() => {
@@ -1413,7 +1259,7 @@ export default function App() {
     }
   });
   const [bankRecs, setBankRecs] = useState(INITIAL_BANK_RECS);
-  const [quickLinks, setQuickLinks] = useState(loadQuickLinks);
+  const [quickLinks, setQuickLinks] = useState(INITIAL_QUICK_LINKS);
   const [pettyCashState, setPettyCashState] = useState(() => {
     const initial = createInitialPettyCashState();
     if (typeof window === 'undefined') return initial;
@@ -1474,12 +1320,27 @@ export default function App() {
   const [profileRequests, setProfileRequests] = useState([]);
   const [jobUpdateRequests, setJobUpdateRequests] = useState([]);
 
-  const [calendarEvents, setCalendarEvents] = useState([]);
-  const [leaveRequests, setLeaveRequests] = useState([]);
-  const [teamBirthdays, setTeamBirthdays] = useState([]);
-  const [profileDateOfBirth, setProfileDateOfBirth] = useState('');
-  const [notifications, setNotifications] = useState([]);
-  const jobScheduleNotificationAttemptsRef = useRef(new Set());
+  // Calendar Events (Everyone vs Specific Staff)
+  const [calendarEvents, setCalendarEvents] = useState([
+    {
+      id: 'ce-1',
+      date: '2026-11-23',
+      type: 'reminder',
+      title: '10:30 AM Tax Payment Cut-Off',
+      assignedToId: 'everyone',
+      createdById: 'rangika',
+      status: 'approved'
+    },
+    {
+      id: 'ce-2',
+      date: '2026-11-23',
+      type: 'scheduled_job',
+      title: '05:00 PM Daily Cashbook & Voucher Filing',
+      assignedToId: 'everyone',
+      createdById: 'mahasen',
+      status: 'approved'
+    }
+  ]);
 
   // Our Pledge Ratings (Selective +1 to +5 or Deduction -1 to -3)
   const [pledgeRatings, setPledgeRatings] = useState([
@@ -1548,53 +1409,6 @@ export default function App() {
   const currentUser = users.find(u => u.id === currentUserId) ||
     (currentUserId === SUPERUSER_PROFILE.id ? SUPERUSER_PROFILE : null);
 
-  useEffect(() => {
-    if (hydrationSnoozeTimerRef.current) {
-      window.clearTimeout(hydrationSnoozeTimerRef.current);
-      hydrationSnoozeTimerRef.current = null;
-    }
-    if (!currentUserId) {
-      setHydrationReminderDismissed(true);
-      return undefined;
-    }
-
-    setHydrationReminderDismissed(true);
-    const storageKey = `fli-hydration-snooze-${currentUserId}`;
-    let remaining = 0;
-    try {
-      remaining = Number(window.localStorage.getItem(storageKey)) - Date.now();
-    } catch (error) {
-      console.error('Unable to read the hydration reminder snooze.', error);
-    }
-
-    if (remaining <= 0) {
-      try {
-        window.localStorage.removeItem(storageKey);
-      } catch (error) {
-        console.error('Unable to clear an expired hydration reminder snooze.', error);
-      }
-      setHydrationReminderDismissed(false);
-      return undefined;
-    }
-
-    hydrationSnoozeTimerRef.current = window.setTimeout(() => {
-      hydrationSnoozeTimerRef.current = null;
-      try {
-        window.localStorage.removeItem(storageKey);
-      } catch (error) {
-        console.error('Unable to clear the hydration reminder snooze.', error);
-      }
-      setHydrationReminderDismissed(false);
-    }, remaining);
-
-    return () => {
-      if (hydrationSnoozeTimerRef.current) {
-        window.clearTimeout(hydrationSnoozeTimerRef.current);
-        hydrationSnoozeTimerRef.current = null;
-      }
-    };
-  }, [currentUserId]);
-
   const saveAppDataToServer = useCallback(async (key, value) => {
     const response = await fetch('/api/app-data', {
       method: 'PUT',
@@ -1602,38 +1416,16 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ key, value })
     });
-    const payload = await safeReadJson(response);
+    const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Could not save application data to the server.');
-    return payload;
-  }, []);
-
-  const refreshLeaveCalendarData = useCallback(async () => {
-    const [leavePayload, calendarPayload, profilePayload, notificationPayload] = await Promise.all([
-      requestApiPayload('/api/leaves'),
-      requestApiPayload('/api/calendar-events'),
-      requestApiPayload('/api/profile'),
-      requestApiPayload('/api/notifications')
-    ]);
-    setLeaveRequests(Array.isArray(leavePayload.requests) ? leavePayload.requests : []);
-    setCalendarEvents(Array.isArray(calendarPayload.events) ? calendarPayload.events : []);
-    setTeamBirthdays(Array.isArray(profilePayload.birthdays) ? profilePayload.birthdays : []);
-    setProfileDateOfBirth(profilePayload.dateOfBirth || '');
-    setNotifications(Array.isArray(notificationPayload.notifications) ? notificationPayload.notifications : []);
   }, []);
 
   const persistAppData = useCallback((key, value) => {
+    if (key === 'pettyCashState' && currentUser && currentUser.id !== 'dinithi') return;
     if (
-      ['tasks', 'bankRecs', 'allocatedEntries'].includes(key) &&
+      ['financeGpsActivities', 'financeGpsManagerNotes'].includes(key) &&
       currentUser &&
-      !Object.hasOwn(lastSyncedAppDataValuesRef.current, key) &&
-      currentUser.id !== 'rangika' &&
-      !currentUser.isSuperUser
-    ) return;
-    if (key === 'pettyCashState' && currentUser && !canViewPettyCash(currentUser)) return;
-    if (
-      ['financeGpsMonthlyActivities', 'financeGpsSettings', 'financeGpsManagerNotes'].includes(key) &&
-      currentUser &&
-      !canEditFinanceGps(currentUser)
+      !canManageFacilities1414(currentUser)
     ) return;
     if (
       key === 'monthEndItems' &&
@@ -1651,27 +1443,9 @@ export default function App() {
         console.error(`Unable to save local cache (${storageKey}).`, error);
       }
     }
-    const remoteValue = remoteAppDataValuesRef.current[key];
-    if (remoteValue !== undefined) {
-      delete remoteAppDataValuesRef.current[key];
-      if (remoteValue === JSON.stringify(value)) return;
-    }
     if (!currentUser || appDataLoadedUserId !== currentUser.id) return;
     void saveAppDataToServer(key, value)
-      .then(payload => {
-        setDatabaseSaveError('');
-        const status = payload.realtime?.status;
-        if (status === 'not_configured' || status === 'misconfigured') {
-          setPollingSharedAppData(true);
-          setRealtimeError('');
-        } else if (status === 'failed') {
-          setPollingSharedAppData(true);
-          setRealtimeError('');
-        } else if (status === 'published') {
-          setPollingSharedAppData(false);
-          setRealtimeError('');
-        }
-      })
+      .then(() => setDatabaseSaveError(''))
       .catch(error => {
         console.error(`Unable to save ${key} to the server database.`, error);
         setDatabaseSaveError(error.message || `Unable to save ${key} to the server database.`);
@@ -1703,60 +1477,15 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 4200);
   }, []);
 
-  const recordHydrationGlass = useCallback(() => {
-    setWaterGlassesByUser(previous => ({
-      ...previous,
-      [currentUserId]: (previous[currentUserId] || 0) + 1
-    }));
-  }, [currentUserId]);
-
-  const closeHydrationReminder = useCallback((reason) => {
-    setHydrationReminderDismissed(true);
-    if (hydrationSnoozeTimerRef.current) {
-      window.clearTimeout(hydrationSnoozeTimerRef.current);
-      hydrationSnoozeTimerRef.current = null;
-    }
-    if (!currentUserId) return;
-
-    const storageKey = `fli-hydration-snooze-${currentUserId}`;
-    if (reason === 'snooze') {
-      const snoozeUntil = Date.now() + 15 * 60 * 1000;
-      try {
-        window.localStorage.setItem(storageKey, String(snoozeUntil));
-      } catch (error) {
-        console.error('Unable to save the hydration reminder snooze.', error);
-      }
-      hydrationSnoozeTimerRef.current = window.setTimeout(() => {
-        hydrationSnoozeTimerRef.current = null;
-        try {
-          window.localStorage.removeItem(storageKey);
-        } catch (error) {
-          console.error('Unable to clear the hydration reminder snooze.', error);
-        }
-        setHydrationReminderDismissed(false);
-      }, 15 * 60 * 1000);
-      return;
-    }
-
-    try {
-      window.localStorage.removeItem(storageKey);
-    } catch (error) {
-      console.error('Unable to clear the hydration reminder snooze.', error);
-    }
-  }, [currentUserId]);
-
   const loadAppDataForUser = useCallback(async (userId) => {
     // Allow authenticated accounts returned by /api/auth/login
     if (!userId) {
       throw new Error('The signed-in account is not part of this application.');
     }
     const response = await fetch('/api/app-data', { credentials: 'same-origin' });
-    const payload = await safeReadJson(response);
+    const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Could not load data from the server database.');
     let values = payload.values || {};
-    setPollingSharedAppData(payload.realtime?.status !== 'configured');
-    setRealtimeError('');
-    lastSyncedAppDataValuesRef.current = {};
     const legacyValues = {
       ...Object.fromEntries(Object.entries(APP_DATA_STORAGE_KEYS)
         .map(([key, storageKey]) => [key, readStoredAppData(storageKey)])),
@@ -1768,11 +1497,11 @@ export default function App() {
       : INITIAL_USERS.find(user => user.id === userId);
     for (const [key, value] of Object.entries(legacyValues)) {
       if (value === null || Object.hasOwn(values, key)) continue;
-      if (key === 'pettyCashState' && !canViewPettyCash(actor)) continue;
+      if (key === 'pettyCashState' && userId !== 'dinithi') continue;
       if (key === 'monthEndItems' && !canManageMonthEndItems(actor)) continue;
       if (
-        ['financeGpsMonthlyActivities', 'financeGpsSettings', 'financeGpsManagerNotes'].includes(key) &&
-        !canEditFinanceGps(actor)
+        ['financeGpsActivities', 'financeGpsManagerNotes'].includes(key) &&
+        !canManageFacilities1414(actor)
       ) continue;
       const saveResponse = await fetch('/api/app-data', {
         method: 'PUT',
@@ -1793,127 +1522,29 @@ export default function App() {
       values = refreshedPayload.values || {};
     }
 
-    const gpsStateKeys = [
-      'financeGpsMonthlyActivities',
-      'financeGpsSettings',
-      'financeGpsManagerNotes'
-    ];
-    const hasStoredGpsState = gpsStateKeys.some(key =>
-      Object.hasOwn(values, key) || legacyValues[key] !== null
-    );
-    const storedGpsSettings = values.financeGpsSettings || legacyValues.financeGpsSettings;
-    const storedGpsPlanVersion =
-      storedGpsSettings && typeof storedGpsSettings.planVersion === 'string'
-        ? storedGpsSettings.planVersion
-        : null;
-    const shouldResetGpsPlan =
-      hasStoredGpsState && storedGpsPlanVersion !== FINANCE_GPS_PLAN_VERSION;
-    if (shouldResetGpsPlan) {
-      console.info(
-        `Finance GPS data reset to final plan ${FINANCE_GPS_PLAN_VERSION}.`
-      );
-      showToast(
-        canEditFinanceGps(actor)
-          ? 'The final Finance GPS plan is loaded. Previous activities, settings, and manager notes were reset.'
-          : 'The final Finance GPS plan is loaded for viewing. A GPS manager must sign in to save the shared reset.'
-      );
-    }
-
-    if (canViewPettyCash(actor) && values.pettyCashState) {
+    if (userId === 'dinithi' && values.pettyCashState) {
       setPettyCashState(sanitizePettyCashState(values.pettyCashState));
-    } else if (!canViewPettyCash(actor)) {
+    } else if (userId !== 'dinithi') {
       setPettyCashState(createInitialPettyCashState());
     }
     if (Array.isArray(values.monthEndItems)) {
       setMonthEndItems(sanitizeMonthEndItems(values.monthEndItems, INITIAL_MONTH_END_ITEMS));
     }
-    if (shouldResetGpsPlan) {
-      setFinanceGpsActivities(getDefaultFinanceGpsActivities());
-      setFinanceGpsSettings(getDefaultFinanceGpsSettings());
-      setFinanceGpsManagerNotes({});
-    } else {
-      if (values.financeGpsMonthlyActivities !== undefined) {
-        if (
-          Array.isArray(values.financeGpsMonthlyActivities) &&
-          values.financeGpsMonthlyActivities.every(isFinanceGpsActivity)
-        ) {
-          setFinanceGpsActivities(values.financeGpsMonthlyActivities);
-        } else {
-          console.error('Saved monthly Finance GPS activity data has an invalid shape.');
-          setFinanceGpsActivities(getDefaultFinanceGpsActivities());
-        }
-      }
-      if (values.financeGpsSettings !== undefined) {
-        try {
-          setFinanceGpsSettings(normalizeFinanceGpsSettings(values.financeGpsSettings));
-        } catch (error) {
-          console.error('Unable to load saved Finance GPS settings.', error);
-          setFinanceGpsSettings(getDefaultFinanceGpsSettings());
-        }
-      }
-      if (values.financeGpsManagerNotes && typeof values.financeGpsManagerNotes === 'object') {
-        setFinanceGpsManagerNotes(values.financeGpsManagerNotes);
-      }
+    if (Array.isArray(values.financeGpsActivities)) {
+      setFinanceGpsActivities(values.financeGpsActivities);
     }
-    if (values.quickLinks !== undefined) {
-      try {
-        setQuickLinks(sanitizeQuickLinks(values.quickLinks));
-      } catch (error) {
-        console.error('Saved Quick Access links have an invalid shape.', error);
-        setQuickLinks(sanitizeQuickLinks(INITIAL_QUICK_LINKS));
-      }
-    } else {
-      setQuickLinks(sanitizeQuickLinks(INITIAL_QUICK_LINKS));
+    if (values.financeGpsManagerNotes && typeof values.financeGpsManagerNotes === 'object') {
+      setFinanceGpsManagerNotes(values.financeGpsManagerNotes);
     }
     try {
       const savedReport = localStorage.getItem(getCollectionPulseStorageKey(userId));
       setCollectionPulseReport(
-        normalizeCollectionPulseReport(values.collectionPulseReport) ||
-        (savedReport ? normalizeCollectionPulseReport(JSON.parse(savedReport)) : null)
+        savedReport ? normalizeCollectionPulseReport(JSON.parse(savedReport)) : null
       );
     } catch (error) {
       console.error(`Unable to load CollectionPulse report for ${userId}.`, error);
       setCollectionPulseReport(null);
     }
-    const visibleUserIds = new Set([
-      userId,
-      ...getSubordinateIds(userId, INITIAL_USERS)
-    ]);
-    if (userId === SUPERUSER_PROFILE.id) {
-      INITIAL_USERS.forEach(user => visibleUserIds.add(user.id));
-    }
-    setTasks(Array.isArray(values.tasks)
-      ? values.tasks
-      : INITIAL_TASKS.filter(task => visibleUserIds.has(task.userId)));
-    const shouldRestoreInitialBankRecs = Array.isArray(values.bankRecs) &&
-      values.bankRecs.length === 0 &&
-      (userId === 'rangika' || userId === SUPERUSER_PROFILE.id);
-    setBankRecs(Array.isArray(values.bankRecs) && !shouldRestoreInitialBankRecs
-      ? values.bankRecs
-      : INITIAL_BANK_RECS.filter(record =>
-        shouldRestoreInitialBankRecs || visibleUserIds.has(record.userId)
-      ));
-    setAllocatedEntries(Array.isArray(values.allocatedEntries)
-      ? values.allocatedEntries
-      : previous => previous.filter(entry => visibleUserIds.has(entry.assigneeId)));
-    setPledgeRatings(Array.isArray(values.pledgeRatings)
-      ? values.pledgeRatings
-      : previous => previous.filter(rating =>
-        visibleUserIds.has(rating.fromUserId) && visibleUserIds.has(rating.toUserId)
-      ));
-    if (Array.isArray(values.chatGroups)) setChatGroups(values.chatGroups);
-    if (Array.isArray(values.chatMessages)) setChatMessages(values.chatMessages);
-    if (Array.isArray(values.ideaCategories)) setIdeaCategories(values.ideaCategories);
-    if (Array.isArray(values.ideas)) setIdeas(values.ideas);
-    if (Array.isArray(values.feedbackCategories)) setFeedbackCategories(values.feedbackCategories);
-    if (Array.isArray(values.feedbacks)) setFeedbacks(values.feedbacks);
-    if (values.waterGlassesByUser && typeof values.waterGlassesByUser === 'object') {
-      setWaterGlassesByUser(values.waterGlassesByUser);
-    }
-    if (values.notesByUser && typeof values.notesByUser === 'object') {
-      setNotesByUser(values.notesByUser);
-    }
-    if (Array.isArray(values.readChatChannels)) setReadChatChannels(values.readChatChannels);
     if (values.avatarGenders && typeof values.avatarGenders === 'object') {
       setUsers(previous => previous.map(user => ({
         ...user,
@@ -1928,129 +1559,15 @@ export default function App() {
     const preferences = sanitizeWidgetPreferences(account, values.dashboardPreferences || null);
     setDashboardPreferences(preferences);
     setDashboardPreferencesUserId(userId);
-    await refreshLeaveCalendarData();
-    lastSyncedAppDataValuesRef.current = Object.fromEntries(
-      SHARED_APP_DATA_SYNC_KEYS
-        .filter(key => Object.hasOwn(values, key))
-        .map(key => [key, JSON.stringify(values[key])])
-    );
     setAppDataLoadedUserId(userId);
     const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setDutyInRecords(previous => (previous[userId] ? previous : { ...previous, [userId]: timeStr }));
     setCurrentUserId(userId);
-    setDailyQuote(ALL_DAILY_QUOTES[Math.floor(Math.random() * ALL_DAILY_QUOTES.length)]);
     setForcedPasswordChangeUserId(null);
     setAuthError('');
     setActiveNav('dashboard');
     setShowWelcomeModal(true);
-  }, [showToast, refreshLeaveCalendarData]);
-
-  const applySharedAppDataKey = useCallback((key, values) => {
-    if (!Object.hasOwn(values, key)) return;
-    const serializedValue = JSON.stringify(values[key]);
-    if (lastSyncedAppDataValuesRef.current[key] === serializedValue) return;
-    lastSyncedAppDataValuesRef.current[key] = serializedValue;
-
-    if (key === 'pettyCashState' && canViewPettyCash({
-      id: currentUserId,
-      isSuperUser: currentUserId === SUPERUSER_PROFILE.id
-    }) && values.pettyCashState) {
-      const state = sanitizePettyCashState(values.pettyCashState);
-      remoteAppDataValuesRef.current[key] = JSON.stringify(state);
-      setPettyCashState(state);
-    } else if (key === 'monthEndItems' && Array.isArray(values.monthEndItems)) {
-      const items = sanitizeMonthEndItems(values.monthEndItems, INITIAL_MONTH_END_ITEMS);
-      remoteAppDataValuesRef.current[key] = JSON.stringify(items);
-      setMonthEndItems(items);
-    } else if (key === 'quickLinks' && Array.isArray(values.quickLinks)) {
-      const links = sanitizeQuickLinks(values.quickLinks);
-      remoteAppDataValuesRef.current[key] = JSON.stringify(links);
-      setQuickLinks(links);
-    } else if (
-      key === 'financeGpsMonthlyActivities' &&
-      Array.isArray(values.financeGpsMonthlyActivities) &&
-      values.financeGpsMonthlyActivities.every(isFinanceGpsActivity)
-    ) {
-      remoteAppDataValuesRef.current[key] = JSON.stringify(values.financeGpsMonthlyActivities);
-      setFinanceGpsActivities(values.financeGpsMonthlyActivities);
-    } else if (key === 'financeGpsSettings' && values.financeGpsSettings) {
-      const settings = normalizeFinanceGpsSettings(values.financeGpsSettings);
-      remoteAppDataValuesRef.current[key] = JSON.stringify(settings);
-      setFinanceGpsSettings(settings);
-    } else if (
-      key === 'financeGpsManagerNotes' &&
-      values.financeGpsManagerNotes &&
-      typeof values.financeGpsManagerNotes === 'object'
-    ) {
-      remoteAppDataValuesRef.current[key] = JSON.stringify(values.financeGpsManagerNotes);
-      setFinanceGpsManagerNotes(values.financeGpsManagerNotes);
-    } else if (key === 'avatarGenders' && values.avatarGenders) {
-      remoteAppDataValuesRef.current[key] = JSON.stringify(values.avatarGenders);
-      setUsers(previous => previous.map(user => ({
-        ...user,
-        gender: AVATAR_GENDER_OPTIONS.includes(values.avatarGenders[user.id])
-          ? values.avatarGenders[user.id]
-          : 'unspecified'
-      })));
-    } else if (key === 'tasks' && Array.isArray(values.tasks)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setTasks(values.tasks);
-    } else if (key === 'bankRecs' && Array.isArray(values.bankRecs)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setBankRecs(values.bankRecs);
-    } else if (key === 'allocatedEntries' && Array.isArray(values.allocatedEntries)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setAllocatedEntries(values.allocatedEntries);
-    } else if (key === 'pledgeRatings' && Array.isArray(values.pledgeRatings)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setPledgeRatings(values.pledgeRatings);
-    } else if (key === 'chatGroups' && Array.isArray(values.chatGroups)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setChatGroups(values.chatGroups);
-    } else if (key === 'chatMessages' && Array.isArray(values.chatMessages)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setChatMessages(values.chatMessages);
-    } else if (key === 'ideas' && Array.isArray(values.ideas)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setIdeas(values.ideas);
-    } else if (key === 'ideaCategories' && Array.isArray(values.ideaCategories)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setIdeaCategories(values.ideaCategories);
-    } else if (key === 'feedbacks' && Array.isArray(values.feedbacks)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setFeedbacks(values.feedbacks);
-    } else if (key === 'feedbackCategories' && Array.isArray(values.feedbackCategories)) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setFeedbackCategories(values.feedbackCategories);
-    } else if (key === 'collectionPulseReport') {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setCollectionPulseReport(normalizeCollectionPulseReport(values.collectionPulseReport));
-    } else if (key === 'waterGlassesByUser' && values.waterGlassesByUser) {
-      remoteAppDataValuesRef.current[key] = serializedValue;
-      setWaterGlassesByUser(values.waterGlassesByUser);
-    }
-  }, [currentUserId]);
-
-  const refreshSharedAppDataKey = useCallback(async (key) => {
-    if (key === 'leaveCalendar' || key === 'notifications') {
-      await refreshLeaveCalendarData();
-      return;
-    }
-    const response = await fetch('/api/app-data', { credentials: 'same-origin' });
-    const payload = await safeReadJson(response);
-    if (!response.ok) throw new Error(payload.error || 'Could not refresh shared application data.');
-    applySharedAppDataKey(key, payload.values || {});
-  }, [applySharedAppDataKey, refreshLeaveCalendarData]);
-
-  const refreshSharedAppData = useCallback(async () => {
-    const response = await fetch('/api/app-data', { credentials: 'same-origin' });
-    const payload = await safeReadJson(response);
-    if (!response.ok) throw new Error(payload.error || 'Could not refresh shared application data.');
-    const values = payload.values || {};
-    for (const key of SHARED_APP_DATA_SYNC_KEYS) {
-      applySharedAppDataKey(key, values);
-    }
-  }, [applySharedAppDataKey]);
+  }, []);
 
   const handleLogin = useCallback(async (identifier, password) => {
     const response = await fetch('/api/auth/login', {
@@ -2059,7 +1576,7 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ identifier, password })
     });
-    const payload = await safeReadJson(response);
+    const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Unable to sign in.');
     if (payload.mustChangePassword) setForcedPasswordChangeUserId(payload.userId);
     return payload;
@@ -2070,7 +1587,7 @@ export default function App() {
       method: 'POST',
       credentials: 'same-origin'
     });
-    const payload = await safeReadJson(response);
+    const payload = await response.json();
     if (!response.ok) {
       showToast(payload.error || 'Could not sign out. Please try again.');
       return;
@@ -2078,13 +1595,7 @@ export default function App() {
     setAppDataLoadedUserId(null);
     setCurrentUserId(null);
     setForcedPasswordChangeUserId(null);
-    setCalendarEvents([]);
-    setLeaveRequests([]);
-    setTeamBirthdays([]);
-    setProfileDateOfBirth('');
-    setNotifications([]);
     setShowWelcomeModal(false);
-    setShowNotificationsPanel(false);
   }, [showToast]);
 
   const handleChangePassword = useCallback(async (currentPassword, newPassword) => {
@@ -2094,7 +1605,7 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ currentPassword, newPassword })
     });
-    const payload = await safeReadJson(response);
+    const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Could not change your password.');
   }, []);
 
@@ -2105,7 +1616,7 @@ export default function App() {
       credentials: 'same-origin',
       body: JSON.stringify({ userId, temporaryPassword })
     });
-    const payload = await safeReadJson(response);
+    const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Could not reset the employee password.');
   };
 
@@ -2115,7 +1626,7 @@ export default function App() {
       try {
         const response = await fetch('/api/auth/session', { credentials: 'same-origin' });
         if (response.status === 401) return;
-        const payload = await safeReadJson(response);
+        const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Could not verify the sign-in session.');
         if (cancelled) return;
         if (payload.mustChangePassword) {
@@ -2137,72 +1648,6 @@ export default function App() {
   }, [loadAppDataForUser]);
 
   useEffect(() => {
-    if (!currentUserId || appDataLoadedUserId !== currentUserId) return undefined;
-    const client = pollingSharedAppData ? null : createAppDataRealtimeClient().client;
-    if (!client || pollingSharedAppData) {
-      let requestInFlight = false;
-      const pollSharedAppData = async () => {
-        if (requestInFlight || document.visibilityState !== 'visible') return;
-        requestInFlight = true;
-        try {
-          await refreshSharedAppData();
-          setRealtimeError('');
-        } catch (error) {
-          console.error('Unable to check for shared application updates:', error);
-          setRealtimeError(error.message || 'Unable to check for shared application updates.');
-        } finally {
-          requestInFlight = false;
-        }
-      };
-      const onVisibilityChange = () => {
-        if (document.visibilityState === 'visible') void pollSharedAppData();
-      };
-      const interval = window.setInterval(
-        () => void pollSharedAppData(),
-        SHARED_APP_DATA_POLL_INTERVAL_MS
-      );
-      document.addEventListener('visibilitychange', onVisibilityChange);
-      void pollSharedAppData();
-      return () => {
-        window.clearInterval(interval);
-        document.removeEventListener('visibilitychange', onVisibilityChange);
-      };
-    }
-
-    const onConnectionStateChange = ({ current }) => {
-      if (current === 'connected') {
-        setRealtimeError('');
-      } else if (current === 'failed' || current === 'unavailable') {
-        setPollingSharedAppData(true);
-        setRealtimeError('');
-      }
-    };
-    const onSubscriptionError = () => {
-      setPollingSharedAppData(true);
-      setRealtimeError('');
-    };
-    const channel = client.subscribe('private-app-data');
-    const onAppDataUpdated = event => {
-      if (!SHARED_APP_DATA_SYNC_KEYS.includes(event?.key)) return;
-      void refreshSharedAppDataKey(event.key).catch(error => {
-        console.error('Unable to refresh application data after a live update:', error);
-        setRealtimeError(error.message || 'Unable to refresh data after a live update.');
-      });
-    };
-
-    client.connection.bind('state_change', onConnectionStateChange);
-    channel.bind('app-data.updated', onAppDataUpdated);
-    channel.bind('pusher:subscription_error', onSubscriptionError);
-    return () => {
-      client.connection.unbind('state_change', onConnectionStateChange);
-      channel.unbind('app-data.updated', onAppDataUpdated);
-      channel.unbind('pusher:subscription_error', onSubscriptionError);
-      client.unsubscribe('private-app-data');
-      client.disconnect();
-    };
-  }, [appDataLoadedUserId, currentUserId, pollingSharedAppData, refreshSharedAppData, refreshSharedAppDataKey]);
-
-  useEffect(() => {
     persistAppData('pettyCashState', pettyCashState);
   }, [pettyCashState, appDataLoadedUserId, currentUser, persistAppData]);
 
@@ -2211,72 +1656,12 @@ export default function App() {
   }, [monthEndItems, appDataLoadedUserId, currentUser, persistAppData]);
 
   useEffect(() => {
-    persistAppData('quickLinks', quickLinks);
-  }, [quickLinks, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('financeGpsMonthlyActivities', financeGpsActivities);
+    persistAppData('financeGpsActivities', financeGpsActivities);
   }, [financeGpsActivities, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('financeGpsSettings', financeGpsSettings);
-  }, [financeGpsSettings, appDataLoadedUserId, currentUser, persistAppData]);
 
   useEffect(() => {
     persistAppData('financeGpsManagerNotes', financeGpsManagerNotes);
   }, [financeGpsManagerNotes, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('tasks', tasks);
-  }, [tasks, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('bankRecs', bankRecs);
-  }, [bankRecs, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('allocatedEntries', allocatedEntries);
-  }, [allocatedEntries, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('pledgeRatings', pledgeRatings);
-  }, [pledgeRatings, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('chatGroups', chatGroups);
-  }, [chatGroups, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('chatMessages', chatMessages);
-  }, [chatMessages, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('ideas', ideas);
-  }, [ideas, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('ideaCategories', ideaCategories);
-  }, [ideaCategories, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('feedbacks', feedbacks);
-  }, [feedbacks, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('feedbackCategories', feedbackCategories);
-  }, [feedbackCategories, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('waterGlassesByUser', waterGlassesByUser);
-  }, [waterGlassesByUser, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('notesByUser', notesByUser);
-  }, [notesByUser, appDataLoadedUserId, currentUser, persistAppData]);
-
-  useEffect(() => {
-    persistAppData('readChatChannels', readChatChannels);
-  }, [readChatChannels, appDataLoadedUserId, currentUser, persistAppData]);
 
   useEffect(() => {
     if (!currentUser || appDataLoadedUserId !== currentUser.id) return;
@@ -2293,8 +1678,7 @@ export default function App() {
       console.error('Unable to save the CollectionPulse report in this browser.', error);
       showToast('Unable to save the CollectionPulse report in this browser.');
     }
-    persistAppData('collectionPulseReport', collectionPulseReport);
-  }, [collectionPulseReport, appDataLoadedUserId, currentUser, showToast, persistAppData]);
+  }, [collectionPulseReport, appDataLoadedUserId, currentUser, showToast]);
 
   useEffect(() => {
     const genders = Object.fromEntries(users.map(user => [user.id, user.gender || 'unspecified']));
@@ -2397,6 +1781,7 @@ export default function App() {
   const hour = nowTime.getHours();
   const timeGreeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
   const formattedClock = nowTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const dailyQuote = DAILY_QUOTES[nowTime.getDate() % DAILY_QUOTES.length];
 
   const handleOpenDirectChat = colleagueId => {
     const colleague = users.find(user => user.id === colleagueId);
@@ -2475,8 +1860,8 @@ export default function App() {
     if (typeof document === 'undefined') return undefined;
     const originalTitle = document.title;
     document.title = totalUnreadCount > 0
-      ? `(${totalUnreadCount}) FLi Arc`
-      : 'FLi Arc';
+      ? `(${totalUnreadCount}) FLi Pinnacle`
+      : 'FLi Pinnacle';
     return () => {
       document.title = originalTitle;
     };
@@ -2509,31 +1894,24 @@ export default function App() {
     return { user: bestUser, avg: bestAvg > 0 ? bestAvg.toFixed(2) : '5.00' };
   };
 
-  // Rank employees by their 1414 GPS target achievement.
+  // Most Efficient Employee Today (Highest % of completed KPIs + Bank Recs)
   const getMostEfficientToday = () => {
-    const leader = getTopGpsPerformer(
-      calcEmployeeAnalysis(financeGpsActivities, financeGpsSettings.customEmployees)
-    );
-
-    if (!leader) {
-      return {
-        user: { name: 'No GPS activity data', roleTitle: '1414 GPS' },
-        pct: 0,
-        achievedCount: 0,
-        total: 0
-      };
-    }
-
-    const user = users.find(candidate =>
-      candidate.id.toLowerCase() === leader.member.toLowerCase() ||
-      candidate.name.split(' ')[0].toLowerCase() === leader.member.toLowerCase()
-    );
-    return {
-      user: user || { name: leader.member, roleTitle: 'Finance GPS team member' },
-      pct: leader.avgAchievementPct,
-      achievedCount: leader.achievedCount,
-      total: leader.total
-    };
+    let leader = users[0];
+    let highestPct = 0;
+    users.forEach(u => {
+      const uTasks = tasks.filter(t => t.userId === u.id && t.category === 'Daily');
+      const uRecs = bankRecs.filter(r => r.userId === u.id);
+      const total = uTasks.length + uRecs.length;
+      const done =
+        uTasks.filter(t => t.status === 'approved' || t.status === 'completed_pending_approval').length +
+        uRecs.filter(r => r.status === 'completed').length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      if (pct >= highestPct) {
+        highestPct = pct;
+        leader = u;
+      }
+    });
+    return { user: leader, pct: highestPct };
   };
 
   // Dinithi -> Shani Handover Acknowledgment
@@ -2610,87 +1988,6 @@ export default function App() {
     setTimeout(() => setChatPopupAlert(null), 4000);
   };
 
-  const handleCreateLeaveRequest = async request => {
-    await requestApiPayload('/api/leaves', {
-      method: 'POST',
-      body: JSON.stringify(request)
-    });
-    await refreshLeaveCalendarData();
-    showToast('Leave request submitted to the nominated covering person.');
-  };
-
-  const handleLeaveAction = async (requestId, action, comment) => {
-    await requestApiPayload(`/api/leaves/${encodeURIComponent(requestId)}/action`, {
-      method: 'POST',
-      body: JSON.stringify({ action, comment })
-    });
-    await refreshLeaveCalendarData();
-    const messages = {
-      approve: 'Leave approval recorded.',
-      reject: 'Leave request rejected.',
-      cancel: 'Leave request cancelled.'
-    };
-    showToast(messages[action] || 'Leave request updated.');
-  };
-
-  const handleCreateCalendarEvent = async event => {
-    await requestApiPayload('/api/calendar-events', {
-      method: 'POST',
-      body: JSON.stringify(event)
-    });
-    await refreshLeaveCalendarData();
-    showToast(`${event.type === 'task' ? 'Task' : 'Reminder'} added to the department calendar.`);
-  };
-
-  const handleSaveDateOfBirth = async dateOfBirth => {
-    await requestApiPayload('/api/profile', {
-      method: 'PUT',
-      body: JSON.stringify({ dateOfBirth })
-    });
-    setProfileDateOfBirth(dateOfBirth);
-    await refreshLeaveCalendarData();
-    showToast('Birthday saved to your profile and synchronized with the department calendar.');
-  };
-
-  const handleMarkNotificationRead = async notificationId => {
-    await requestApiPayload(`/api/notifications/${encodeURIComponent(notificationId)}/read`, {
-      method: 'PATCH'
-    });
-    setNotifications(previous => previous.map(notification =>
-      notification.id === notificationId
-        ? { ...notification, readAt: new Date().toISOString() }
-        : notification
-    ));
-  };
-
-  const handleCreateJobNotification = useCallback(async notification => {
-    const result = await requestApiPayload('/api/notifications', {
-      method: 'POST',
-      body: JSON.stringify(notification)
-    });
-    if (!result.notification?.id) {
-      throw new Error('The job notification was not saved.');
-    }
-    setNotifications(previous => [
-      result.notification,
-      ...previous.filter(item => item.id !== result.notification.id)
-    ].sort((first, second) =>
-      new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
-    ).slice(0, 100));
-  }, []);
-
-  useEffect(() => {
-    if (!currentUserId) return;
-    for (const notification of getDueJobScheduleNotifications(tasks, currentUserId, nowTime)) {
-      const attemptKey = `${currentUserId}:${notification.entityId}`;
-      if (jobScheduleNotificationAttemptsRef.current.has(attemptKey)) continue;
-      jobScheduleNotificationAttemptsRef.current.add(attemptKey);
-      void handleCreateJobNotification(notification).catch(error => {
-        showToast(`Could not save the scheduled job notification: ${error.message}`);
-      });
-    }
-  }, [currentUserId, tasks, nowTime, handleCreateJobNotification, showToast]);
-
   if (!currentUser) {
     return (
       <LoginScreen
@@ -2720,13 +2017,9 @@ export default function App() {
     currentUser,
     pettyCashState.topUpRequests
   );
-  const pendingPettyCashTopUps = currentUser.isSuperUser || currentUser.id === PETTY_CASH_JOB.approverId
+  const pendingPettyCashTopUps = currentUser.id === PETTY_CASH_JOB.approverId
     ? myPettyCashTopUpRequests.filter(request => request.status === 'pending')
     : [];
-  const pendingLeaveActions = leaveRequests.filter(request =>
-    request.currentApproverId === currentUser.id
-  ).length;
-  const unreadNotificationsCount = notifications.filter(notification => !notification.readAt).length;
 
   const pendingApprovalsCount =
     tasks.filter(t => subordinateIds.includes(t.userId) && t.status === 'completed_pending_approval').length +
@@ -2746,7 +2039,7 @@ export default function App() {
       key: 'core',
       label: 'Core Workspace',
       items: [
-        { id: 'dashboard', label: 'FLi Arc', icon: Home, badge: null },
+        { id: 'dashboard', label: 'FLi Pinnacle', icon: Home, badge: null },
         { id: 'tasks', label: 'My Confidential JD & KPIs', icon: Clock, badge: myPendingTasks.length || null },
         { id: 'month-end', label: 'Month-End Closing Board', icon: Layers, badge: null }
       ]
@@ -2780,8 +2073,6 @@ export default function App() {
       label: 'Team & Governance',
       items: [
         { id: 'staff-directory', label: 'Bubble Staff Directory', icon: Users, badge: null },
-        { id: 'leave', label: 'Leave Management', icon: Calendar, badge: pendingLeaveActions || null },
-        { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationsCount || null },
         ...(canViewTeam
           ? [{ id: 'tree', label: 'Tree View & Approvals', icon: Users, badge: pendingApprovalsCount || null }]
           : []),
@@ -2835,7 +2126,7 @@ export default function App() {
             </div>
             {isSidebarOpen && (
               <div className="truncate bg-[#153682] px-2.5 py-1 rounded-xl border border-amber-300">
-                <div className="font-black text-xs tracking-tight text-white">FLi Arc</div>
+                <div className="font-black text-xs tracking-tight text-white">FLi Pinnacle</div>
                 <div className="text-[9px] text-amber-200 font-bold uppercase tracking-wider">
                   Future Life Investments Limited
                 </div>
@@ -2912,22 +2203,6 @@ export default function App() {
 
         {/* Sign Out */}
         <div className="p-2.5 border-t border-blue-800/70 shrink-0">
-          {activeNav === 'dashboard' && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowDashboardSettings(previous => !previous);
-                setIsMobileNavOpen(false);
-              }}
-              className={`mb-1 w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
-                showDashboardSettings ? 'bg-amber-400 text-[#0D2B5B]' : 'text-blue-100 hover:bg-blue-800/70 hover:text-white'
-              }`}
-              title={!isSidebarOpen ? 'Dashboard Settings' : undefined}
-            >
-              <Settings className="w-4 h-4 shrink-0" />
-              {isSidebarOpen && <span>Dashboard Settings</span>}
-            </button>
-          )}
           <button
             onClick={() => {
               void handleLogout();
@@ -2972,19 +2247,15 @@ export default function App() {
             >
               <Menu className="w-5 h-5 text-[#0D2B5B] dark:text-amber-300" />
             </button>
-            <div
-              title="Future Life Investments Limited"
-              aria-label="FLi Arc — Unified Workspace — Future Life Investments Limited"
-              className="shrink-0 bg-[#153682] border-2 border-amber-400 px-2.5 py-1 rounded-xl flex items-center gap-2 shadow-sm"
-            >
+            <div className="bg-[#153682] border-2 border-amber-400 px-3 py-1 rounded-xl flex items-center gap-2 shadow-sm">
               <img
                 src="/fli-logo.png"
                 alt=""
-                className="w-9 h-7 object-contain rounded-md shrink-0"
+                className="w-10 h-8 object-contain rounded-md shrink-0"
               />
-              <span className="flex items-center gap-1.5 whitespace-nowrap">
-                <span className="font-black text-sm text-white tracking-tight">FLi Arc</span>
-                <span className="hidden sm:inline text-[10px] font-bold text-amber-200">• Unified Workspace</span>
+              <span className="font-black text-sm text-white tracking-tight">FLi Pinnacle</span>
+              <span className="text-[10px] font-bold text-amber-200 hidden sm:inline">
+                • Future Life Investments Limited
               </span>
             </div>
             <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50/80 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800 text-xs font-bold text-[#0D2B5B] dark:text-blue-200">
@@ -3080,94 +2351,6 @@ export default function App() {
                 <div className="text-[10px] text-amber-300 font-semibold leading-tight">{currentUser.brainColor} Brain</div>
               </div>
             </button>
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowNotificationsPanel(previous => !previous)}
-                aria-label={`Open notifications${unreadNotificationsCount ? `, ${unreadNotificationsCount} unread` : ''}`}
-                aria-expanded={showNotificationsPanel}
-                title="Notification Center"
-                className="relative rounded-xl border border-slate-200 p-2.5 text-[#0D2B5B] transition hover:bg-amber-100 dark:border-slate-700 dark:text-amber-300 dark:hover:bg-slate-800"
-              >
-                <Bell className="h-4 w-4" />
-                {unreadNotificationsCount > 0 && (
-                  <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-600 px-1 text-[9px] font-black leading-4 text-white">
-                    {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
-                  </span>
-                )}
-              </button>
-              {showNotificationsPanel && (
-                <div
-                  role="dialog"
-                  aria-label="Notification Center"
-                  className={`absolute right-0 top-full z-[60] mt-2 w-80 max-w-[calc(100vw-1rem)] rounded-2xl border p-3 shadow-2xl sm:w-96 ${
-                    darkMode ? 'border-slate-700 bg-[#0F1B33]' : 'border-slate-200 bg-white'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-black text-[#0D2B5B] dark:text-amber-300">Notifications</h2>
-                      <p className="text-[10px] opacity-70">{unreadNotificationsCount} unread</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowNotificationsPanel(false)}
-                      aria-label="Close notifications"
-                      className="rounded-lg p-1.5 opacity-70 hover:bg-slate-100 hover:opacity-100 dark:hover:bg-slate-800"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div className="mt-3 max-h-[60vh] space-y-2 overflow-y-auto">
-                    {notifications.length ? notifications.slice(0, 8).map(notification => (
-                      <article
-                        key={notification.id}
-                        className={`rounded-xl border p-2.5 ${
-                          notification.readAt
-                            ? 'border-slate-200 opacity-70 dark:border-slate-700'
-                            : 'border-amber-300 bg-amber-50/60 dark:bg-amber-950/20'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-xs font-black">{notification.title}</h3>
-                          {!notification.readAt && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await handleMarkNotificationRead(notification.id);
-                                } catch (error) {
-                                  showToast(error.message || 'Unable to mark this notification as read.');
-                                }
-                              }}
-                              className="shrink-0 text-[10px] font-bold text-blue-700 underline dark:text-blue-300"
-                            >
-                              Mark read
-                            </button>
-                          )}
-                        </div>
-                        <p className="mt-1 text-[11px] leading-relaxed">{notification.message}</p>
-                        <p className="mt-1 text-[9px] opacity-60">{new Date(notification.createdAt).toLocaleString()}</p>
-                      </article>
-                    )) : (
-                      <p className="rounded-xl bg-slate-50 p-3 text-xs opacity-70 dark:bg-slate-900">
-                        No notifications yet.
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowNotificationsPanel(false);
-                      setActiveNav('notifications');
-                    }}
-                    className="mt-3 min-h-9 w-full rounded-xl bg-[#0D2B5B] px-3 py-2 text-xs font-black text-amber-300 hover:bg-blue-900"
-                  >
-                    View all notifications
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
         </header>
 
@@ -3181,11 +2364,6 @@ export default function App() {
         {databaseSaveError && (
           <div role="alert" className="fixed top-32 right-5 z-50 max-w-md bg-rose-50 text-rose-800 border border-rose-300 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold">
             Server database save failed: {databaseSaveError}
-          </div>
-        )}
-        {realtimeError && (
-          <div role="alert" className="fixed top-44 right-5 z-50 max-w-md bg-amber-50 text-amber-900 border border-amber-300 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold">
-            Shared data sync: {realtimeError}
           </div>
         )}
 
@@ -3226,31 +2404,9 @@ export default function App() {
               dailyQuote={dailyQuote}
               weatherInfo={weatherInfo}
               quickLinks={quickLinks}
-              onAddQuickLink={link => setQuickLinks(previous => sanitizeQuickLinks([...previous, link]))}
-              onRemoveQuickLink={linkId => setQuickLinks(previous =>
-                previous.filter(link => link.id !== linkId)
-              )}
-              onMoveQuickLink={(linkId, direction) => setQuickLinks(previous => {
-                const index = previous.findIndex(link => link.id === linkId);
-                const nextIndex = index + direction;
-                if (index < 0 || nextIndex < 0 || nextIndex >= previous.length) return previous;
-                const next = [...previous];
-                [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
-                return next;
-              })}
+              onAddQuickLink={(ql) => setQuickLinks(prev => [...prev, ql])}
               tasks={tasks}
-              chatMessages={chatMessages}
-              readChatChannels={readChatChannels}
-              onOpenDirectChat={handleOpenDirectChat}
-              onStartGroupChat={handleStartGroupChat}
-              onAssignTask={handleAssignStaffTask}
-              calendarEvents={calendarEvents}
-              birthdays={teamBirthdays.map(birthday => ({
-                ...birthday,
-                name: users.find(user => user.id === birthday.userId)?.name || 'Finance Department member'
-              }))}
               financeGpsActivities={financeGpsActivities}
-              financeGpsSettings={financeGpsSettings}
               collectionPulseReport={collectionPulseReport}
               bankRecs={bankRecs}
               allocatedEntries={allocatedEntries}
@@ -3259,28 +2415,23 @@ export default function App() {
               topPledge={topPledge}
               topEfficient={topEfficient}
               calendarEvents={calendarEvents}
-              leaveRequests={leaveRequests.map(request => ({
-                ...request,
-                employeeName: users.find(user => user.id === request.employeeId)?.name || request.employeeId
-              }))}
-              birthdays={teamBirthdays.map(birthday => ({
-                ...birthday,
-                name: users.find(user => user.id === birthday.userId)?.name || 'Finance Department member'
-              }))}
-              onAddCalendarEvent={handleCreateCalendarEvent}
-              waterGlasses={waterGlassesByUser[currentUser.id] || 0}
-              onDismissHydrationReminder={() => closeHydrationReminder('drank')}
+              onAddCalendarEvent={(ev) => setCalendarEvents(prev => [...prev, ev])}
+              waterGlasses={waterGlassesByUser[currentUser.id] || 2}
               pettyCashJob={canViewPettyCash(currentUser)
                 ? getPettyCashFor(currentUser, pettyCashState.job)
                 : null}
-              onAddWaterGlass={recordHydrationGlass}
+              onAddWaterGlass={() =>
+                setWaterGlassesByUser(prev => ({ ...prev, [currentUser.id]: (prev[currentUser.id] || 2) + 1 }))
+              }
               onNavigate={setActiveNav}
               widgetPreferences={sanitizeWidgetPreferences(currentUser, dashboardPreferences)}
               onWidgetPreferencesChange={(next) =>
                 setDashboardPreferences(sanitizeWidgetPreferences(currentUser, next))
               }
-              showDashboardSettings={showDashboardSettings}
-              onCloseDashboardSettings={() => setShowDashboardSettings(false)}
+              onOpenDirectChat={handleOpenDirectChat}
+              onAssignTask={handleAssignStaffTask}
+              chatMessages={chatMessages}
+              readChannels={readChatChannels}
               showToast={showToast}
             />
           )}
@@ -3292,11 +2443,6 @@ export default function App() {
               tasks={tasks}
               chatMessages={chatMessages}
               readChannels={readChatChannels}
-              calendarEvents={calendarEvents}
-              birthdays={teamBirthdays.map(birthday => ({
-                ...birthday,
-                name: users.find(user => user.id === birthday.userId)?.name || 'Finance Department member'
-              }))}
               darkMode={darkMode}
               onOpenDirectChat={handleOpenDirectChat}
               onStartGroupChat={handleStartGroupChat}
@@ -3522,7 +2668,6 @@ export default function App() {
             <BankReconciliationPortal
               currentUser={currentUser}
               users={users}
-              subordinateIds={subordinateIds}
               bankRecs={bankRecs}
               darkMode={darkMode}
               eyeCareMode={eyeCareMode}
@@ -3701,46 +2846,7 @@ export default function App() {
               bankRecs={bankRecs}
               allocatedEntries={allocatedEntries}
               dutyInRecords={dutyInRecords}
-              monthEndItems={monthEndItems}
-              financeGpsActivities={financeGpsActivities}
-              financeGpsSettings={financeGpsSettings}
-              financeGpsManagerNotes={financeGpsManagerNotes}
-              collectionPulseReport={collectionPulseReport}
-              leaveRequests={leaveRequests}
-              calendarEvents={calendarEvents}
-              birthdays={teamBirthdays.map(birthday => ({
-                ...birthday,
-                name: users.find(user => user.id === birthday.userId)?.name || 'Finance Department member'
-              }))}
-              pledgeRatings={pledgeRatings}
-              ideas={ideas}
-              feedbacks={feedbacks}
-              pettyCashJob={canViewPettyCash(currentUser)
-                ? getPettyCashFor(currentUser, pettyCashState.job)
-                : null}
-              waterGlassesByUser={waterGlassesByUser}
               darkMode={darkMode}
-              showToast={showToast}
-            />
-          )}
-
-          {activeNav === 'leave' && (
-            <LeaveManagementModule
-              currentUser={currentUser}
-              users={users}
-              requests={leaveRequests}
-              darkMode={darkMode}
-              onCreateRequest={handleCreateLeaveRequest}
-              onAction={handleLeaveAction}
-            />
-          )}
-
-          {activeNav === 'notifications' && (
-            <NotificationCenter
-              notifications={notifications}
-              users={users}
-              darkMode={darkMode}
-              onMarkRead={handleMarkNotificationRead}
             />
           )}
 
@@ -3749,8 +2855,6 @@ export default function App() {
               currentUser={currentUser}
               users={users}
               darkMode={darkMode}
-              dateOfBirth={profileDateOfBirth}
-              onSaveDateOfBirth={handleSaveDateOfBirth}
               onChangePassword={handleChangePassword}
               onSubmitProfileUpdate={(updates) => {
                 if (!canEditProfile(currentUser, currentUser.id)) {
@@ -3834,19 +2938,10 @@ export default function App() {
               onAddCategory={(c) => setIdeaCategories(prev => [...prev, c])}
               onAddIdea={(idea) => {
                 setIdeas(prev => [idea, ...prev]);
-                showToast('New idea posted to FLi Arc Idea Hub!');
+                showToast('New idea posted to FLi Pinnacle Idea Hub!');
               }}
               onVoteIdea={(id) =>
-                setIdeas(prev => prev.map(i => {
-                  if (i.id !== id) return i;
-                  const voterIds = Array.isArray(i.voterIds) ? i.voterIds : [];
-                  if (voterIds.includes(currentUser.id)) return i;
-                  return {
-                    ...i,
-                    votes: i.votes + 1,
-                    voterIds: [...voterIds, currentUser.id]
-                  };
-                }))
+                setIdeas(prev => prev.map(i => (i.id === id ? { ...i, votes: i.votes + 1 } : i)))
               }
             />
           )}
@@ -3889,20 +2984,8 @@ export default function App() {
             <FinanceGpsModule
               activities={financeGpsActivities}
               onActivitiesChange={setFinanceGpsActivities}
-              customEmployees={financeGpsSettings.customEmployees}
-              onCustomEmployeesChange={customEmployees =>
-                setFinanceGpsSettings(settings => ({ ...settings, customEmployees }))
-              }
-              customStrategies={financeGpsSettings.customStrategies}
-              onCustomStrategiesChange={customStrategies =>
-                setFinanceGpsSettings(settings => ({ ...settings, customStrategies }))
-              }
               managerNotes={financeGpsManagerNotes}
-              onManagerNoteChange={(member, note) =>
-                setFinanceGpsManagerNotes(previous => ({ ...previous, [member]: note }))
-              }
               onManagerNotesChange={setFinanceGpsManagerNotes}
-              canManageData={canEditFinanceGps(currentUser)}
             />
           )}
 
@@ -3914,14 +2997,6 @@ export default function App() {
             />
           )}
         </main>
-        {!hydrationReminderDismissed &&
-          currentUser &&
-          sanitizeWidgetPreferences(currentUser, dashboardPreferences).visible.includes('recognition') && (
-            <TheLittleWaveReminder
-              onDrinkWater={recordHydrationGlass}
-              onClose={closeHydrationReminder}
-            />
-          )}
       </div>
 
       {/* Bottom-Right Floating Instant Messenger Widget (Group & Individual 1-on-1) */}
@@ -4145,9 +3220,9 @@ function LoginScreen({
               />
             </div>
             <div>
-              <h1 className="font-black text-xl text-[#0D2B5B] tracking-tight">FLi Arc</h1>
+              <h1 className="font-black text-xl text-[#0D2B5B] tracking-tight">FLi Pinnacle</h1>
               <p className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
-                Future Life Investments Limited • Unified Workspace
+                Future Life Investments Limited • Finance Workspace
               </p>
             </div>
           </div>
@@ -4325,10 +3400,7 @@ function WelcomeBriefingModal({
           </p>
 
           <div className="mt-4 p-3 rounded-2xl bg-white/10 border border-white/15 text-xs italic text-amber-100">
-            “{dailyQuote.text}”
-            {dailyQuote.author && (
-              <> — <span className="not-italic font-extrabold text-amber-300">{dailyQuote.author}</span></>
-            )}
+            “{dailyQuote.text}” — <span className="not-italic font-extrabold text-amber-300">{dailyQuote.author}</span>
           </div>
         </div>
 
@@ -4352,7 +3424,7 @@ function WelcomeBriefingModal({
             onClick={onClose}
             className="w-full py-3 rounded-2xl bg-[#0D2B5B] text-amber-300 font-black text-xs uppercase tracking-wider hover:bg-blue-900 transition"
           >
-            Enter FLi Arc Workspace →
+            Enter FLi Pinnacle Workspace →
           </button>
         </div>
       </div>
@@ -4361,8 +3433,33 @@ function WelcomeBriefingModal({
 }
 
 // ============================================================================
-// 5. FLi ARC MAIN DASHBOARD HUB (Calm, Eye-Friendly & Structured)
+// 5. FLi PINNACLE MAIN DASHBOARD HUB (Calm, Eye-Friendly & Structured)
 // ============================================================================
+
+function WalkingReminderCharacter({ className = '' }) {
+  return (
+    <svg
+      className={`hydration-walker ${className}`}
+      viewBox="0 0 72 92"
+      role="img"
+      aria-label="Walking reminder character"
+    >
+      <path d="M7 84h58" stroke="#C9D7E8" strokeWidth="3" strokeLinecap="round" />
+      <g className="hydration-walker-body">
+        <circle cx="37" cy="18" r="10" fill="#E9B995" />
+        <path d="M28 17c0-8 5-13 12-12 5 1 8 5 8 10-5-3-10-4-16-3l-4 5Z" fill="#34445A" />
+        <path d="M29 32c2-3 5-4 8-4s7 1 9 4l4 24H26l3-24Z" fill="#4B83B6" />
+        <path d="M30 35c-5 5-8 11-7 18" fill="none" stroke="#E9B995" strokeWidth="5" strokeLinecap="round" className="hydration-walker-arm hydration-walker-arm-left" />
+        <path d="M45 35c5 4 7 9 8 14" fill="none" stroke="#E9B995" strokeWidth="5" strokeLinecap="round" className="hydration-walker-arm hydration-walker-arm-right" />
+        <path d="M32 55c0 9-2 15-6 22" fill="none" stroke="#35516B" strokeWidth="7" strokeLinecap="round" className="hydration-walker-leg hydration-walker-leg-left" />
+        <path d="M43 55c1 9 5 14 10 20" fill="none" stroke="#35516B" strokeWidth="7" strokeLinecap="round" className="hydration-walker-leg hydration-walker-leg-right" />
+        <path d="M26 77l-4 3M53 75l4 3" stroke="#E9B995" strokeWidth="5" strokeLinecap="round" />
+      </g>
+      <path d="M59 18c4 3 5 7 3 11" fill="none" stroke="#58A9C6" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M64 16c5 4 6 10 3 15" fill="none" stroke="#58A9C6" strokeWidth="2" strokeLinecap="round" opacity=".65" />
+    </svg>
+  );
+}
 
 function BentoDashboardHub({
   currentUser,
@@ -4376,18 +3473,12 @@ function BentoDashboardHub({
   weatherInfo,
   quickLinks,
   onAddQuickLink,
-  onRemoveQuickLink,
-  onMoveQuickLink,
   tasks,
-  chatMessages,
-  readChatChannels,
-  onOpenDirectChat,
-  onStartGroupChat,
-  onAssignTask,
   financeGpsActivities,
-  financeGpsSettings,
   collectionPulseReport,
   bankRecs,
+  chatMessages,
+  readChannels,
   pettyCashJob,
   allocatedEntries,
   dinithiSlipsAcked,
@@ -4398,54 +3489,29 @@ function BentoDashboardHub({
   onAddCalendarEvent,
   waterGlasses,
   onAddWaterGlass,
-  onDismissHydrationReminder,
   onNavigate,
+  onOpenDirectChat,
+  onAssignTask,
   showToast,
   widgetPreferences,
-  onWidgetPreferencesChange,
-  showDashboardSettings,
-  onCloseDashboardSettings,
-  leaveRequests,
-  birthdays
+  onWidgetPreferencesChange
 }) {
   const [showAddLink, setShowAddLink] = useState(false);
-  const [isCustomizingQuickLinks, setIsCustomizingQuickLinks] = useState(false);
   const [newLinkName, setNewLinkName] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
-  const [quickLinkError, setQuickLinkError] = useState('');
+  const [showWidgetSettings, setShowWidgetSettings] = useState(false);
+  const [hydrationReminderDismissed, setHydrationReminderDismissed] = useState(false);
 
+  // Monthly Calendar State
   const today = new Date();
-  const [visibleMonth, setVisibleMonth] = useState(
-    () => new Date(today.getFullYear(), today.getMonth(), 1)
-  );
-  const year = visibleMonth.getFullYear();
-  const month = visibleMonth.getMonth();
+  const year = today.getFullYear();
+  const month = today.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDayOffset = new Date(year, month, 1).getDay();
-  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const [selectedCalDate, setSelectedCalDate] = useState(todayIso);
+  const [selectedCalDate, setSelectedCalDate] = useState(today.toISOString().split('T')[0]);
   const [calItemType, setCalItemType] = useState('reminder');
   const [calTitle, setCalTitle] = useState('');
-  const [calAssigneeId, setCalAssigneeId] = useState(currentUser.id);
-  const [calendarError, setCalendarError] = useState('');
-  const [calendarBusy, setCalendarBusy] = useState(false);
-
-  const holidays = getSriLankaHolidays(year);
-  const selectedCalendarItems = getCalendarItemsForDate({
-    date: selectedCalDate,
-    events: calendarEvents,
-    leaveRequests,
-    birthdays,
-    holidays,
-    userId: currentUser.id
-  });
-  const calendarTypeStyles = {
-    holiday: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200',
-    birthday: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200',
-    leave: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200',
-    task: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
-    reminder: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
-  };
+  const [calAssigneeId, setCalAssigneeId] = useState('everyone');
 
   const cardSurface = darkMode
     ? 'bg-[#0F1B33] border-slate-800'
@@ -4461,7 +3527,7 @@ function BentoDashboardHub({
 
   const weightKg = currentUser.health?.weightKg || 60;
   const targetMl = Math.round(weightKg * 35);
-  const targetGlasses = Math.max(6, Math.round(targetMl / HYDRATION_GLASS_ML));
+  const targetGlasses = Math.max(6, Math.round(targetMl / 250));
 
   const entriesAckedCount = allocatedEntries.filter(e => e.acknowledged).length;
   const privatePettyCash = canViewPettyCash(currentUser) ? pettyCashJob : null;
@@ -4482,57 +3548,57 @@ function BentoDashboardHub({
     URL.revokeObjectURL(url);
   };
 
-  const handleAddCalendarItem = async (e) => {
+  const handleAddCalendarItem = (e) => {
     e.preventDefault();
     if (!calTitle.trim()) return;
-    setCalendarBusy(true);
-    setCalendarError('');
-    try {
-      await onAddCalendarEvent({
-        date: selectedCalDate,
-        type: calItemType,
-        title: calTitle.trim(),
-        assignedToId: calAssigneeId
-      });
-      setCalTitle('');
-    } catch (error) {
-      setCalendarError(error.message || 'Unable to add this calendar activity.');
-    } finally {
-      setCalendarBusy(false);
-    }
-  };
-
-  const changeCalendarMonth = direction => {
-    const nextMonth = new Date(year, month + direction, 1);
-    setVisibleMonth(nextMonth);
-    setSelectedCalDate(
-      `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`
+    const isSelfReminder = calItemType === 'reminder' && calAssigneeId === currentUser.id;
+    const needsApproval = !currentUser.isAdmin && !isSelfReminder && calAssigneeId !== 'everyone';
+    onAddCalendarEvent({
+      id: `ce-${Date.now()}`,
+      date: selectedCalDate,
+      type: calItemType,
+      title: calTitle.trim(),
+      assignedToId: calAssigneeId,
+      createdById: currentUser.id,
+      status: needsApproval ? 'pending' : 'approved'
+    });
+    setCalTitle('');
+    showToast(
+      calAssigneeId === 'everyone'
+        ? 'Scheduled for Everyone on the department calendar!'
+        : needsApproval
+        ? 'Scheduled job submitted for Superior approval!'
+        : 'Added to Monthly Calendar!'
     );
   };
 
   return (
     <div className="flex flex-col gap-5">
-      {showDashboardSettings && (
-        <div className={`p-3 rounded-2xl border ${cardSurface}`} style={{ order: -1 }}>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-black text-[#0D2B5B] dark:text-amber-300">Dashboard Settings</div>
-              <div className="text-[11px] text-slate-600 dark:text-slate-300">Show, hide or reorder dashboard widgets.</div>
-            </div>
-            <button type="button" onClick={onCloseDashboardSettings} className="min-h-9 px-3.5 py-2 rounded-xl border border-[#0D2B5B] bg-[#0D2B5B] text-amber-300 text-xs font-black">
-              Done
-            </button>
+      <div className={`p-3 rounded-2xl border ${cardSurface}`} style={{ order: -1 }}>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-black text-[#0D2B5B] dark:text-amber-300">Custom Dashboard</div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-300">Drag widgets or use the move buttons.</div>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowWidgetSettings(v => !v)}
+            aria-expanded={showWidgetSettings}
+            className="min-h-9 px-3.5 py-2 rounded-xl border border-[#0D2B5B] bg-[#0D2B5B] text-amber-300 text-xs font-black shadow-sm hover:bg-[#153E82] transition"
+          >
+            {showWidgetSettings ? 'Done' : 'Customize'}
+          </button>
+        </div>
+        {showWidgetSettings && (
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" aria-label="Dashboard widget settings">
             {widgetPreferences.order.map((id, index) => {
               const labels = {
-                greeting: 'Welcome Greeting',
                 'quick-links': 'Corporate Portals',
-                'staff-directory': 'Bubble Staff Directory',
                 'wifi-drop': 'Office Wi-Fi Speed File Drop',
-                'strategy-achievement': 'Strategy Achievement Overview',
-                'target-risk': 'Target vs Risk Exposure Breakdown',
+                'staff-directory': 'Bubble Staff Directory',
+                'finance-gps-summary': 'Priority-Wise Progress & Activity Status Breakdown',
                 'collectionpulse-summary': 'CollectionPulse Analytics Summary',
+                greeting: 'Greeting & Quote',
                 'morning-readiness': 'Morning Readiness',
                 recognition: 'Recognition',
                 'petty-cash': 'Dinithi Petty Cash',
@@ -4586,44 +3652,21 @@ function BentoDashboardHub({
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
       {/* 1. Quick Access Corporate Portals Bar */}
+      {!widgetPreferences.visible.includes('quick-links') ? null : (
       <div className={`p-4 rounded-3xl border ${cardSurface}`} style={{ order: widgetOrder('quick-links') }}>
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#0D2B5B] dark:text-amber-300">
             <Globe className="w-4 h-4 text-amber-500" />
             <span>Quick Access Corporate Portals</span>
           </div>
-          {isCustomizingQuickLinks && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowAddLink(!showAddLink);
-                setQuickLinkError('');
-              }}
-              disabled={quickLinks.length >= MAX_QUICK_LINKS}
-              title={quickLinks.length >= MAX_QUICK_LINKS ? `A maximum of ${MAX_QUICK_LINKS} links is allowed.` : undefined}
-              className="min-h-9 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-[#0D2B5B] dark:text-slate-100 text-xs font-black shadow-sm hover:bg-blue-50 dark:hover:bg-slate-700 transition disabled:opacity-50"
-            >
-              {quickLinks.length >= MAX_QUICK_LINKS ? 'Link limit reached' : '+ Add Link'}
-            </button>
-          )}
           <button
-            type="button"
-            aria-pressed={isCustomizingQuickLinks}
-            aria-expanded={isCustomizingQuickLinks}
-            aria-label={isCustomizingQuickLinks
-              ? 'Finish Quick Access customization'
-              : 'Customize Quick Access Corporate Portals'}
-            onClick={() => {
-              setIsCustomizingQuickLinks(previous => !previous);
-              setShowAddLink(false);
-              setQuickLinkError('');
-            }}
+            onClick={() => setShowAddLink(!showAddLink)}
             className="min-h-9 px-3.5 py-2 rounded-xl border border-[#0D2B5B] bg-[#0D2B5B] text-amber-300 text-xs font-black shadow-sm hover:bg-[#153E82] transition"
           >
-            {isCustomizingQuickLinks ? 'Done' : 'Customize'}
+            + Add Link
           </button>
         </div>
 
@@ -4632,35 +3675,15 @@ function BentoDashboardHub({
             onSubmit={e => {
               e.preventDefault();
               if (!newLinkName.trim() || !newLinkUrl.trim()) return;
-              if (quickLinks.length >= MAX_QUICK_LINKS) {
-                setQuickLinkError(`You can add up to ${MAX_QUICK_LINKS} links.`);
-                return;
-              }
-              const enteredUrl = newLinkUrl.trim();
-              const candidateUrl = /^[a-z][a-z\d+.-]*:/i.test(enteredUrl)
-                ? enteredUrl
-                : `https://${enteredUrl}`;
-              let parsedUrl;
-              try {
-                parsedUrl = new URL(candidateUrl);
-              } catch {
-                setQuickLinkError('Enter a valid HTTP or HTTPS portal URL.');
-                return;
-              }
-              if (!['http:', 'https:'].includes(parsedUrl.protocol) || !parsedUrl.hostname) {
-                setQuickLinkError('Enter a valid HTTP or HTTPS portal URL.');
-                return;
-              }
               onAddQuickLink({
-                id: `ql-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                id: `ql-${Date.now()}`,
                 name: newLinkName.trim(),
                 desc: 'Custom Portal',
-                url: parsedUrl.href,
+                url: newLinkUrl.startsWith('http') ? newLinkUrl.trim() : `https://${newLinkUrl.trim()}`,
                 tag: 'Custom'
               });
               setNewLinkName('');
               setNewLinkUrl('');
-              setQuickLinkError('');
               setShowAddLink(false);
               showToast('Quick link added!');
             }}
@@ -4671,8 +3694,6 @@ function BentoDashboardHub({
               placeholder="Portal Name"
               value={newLinkName}
               onChange={e => setNewLinkName(e.target.value)}
-              maxLength={80}
-              required
               className="px-3 py-1.5 rounded-xl border text-xs font-bold bg-transparent"
             />
             <input
@@ -4680,8 +3701,6 @@ function BentoDashboardHub({
               placeholder="https://..."
               value={newLinkUrl}
               onChange={e => setNewLinkUrl(e.target.value)}
-              maxLength={2048}
-              required
               className="flex-1 min-w-[200px] px-3 py-1.5 rounded-xl border text-xs font-bold bg-transparent"
             />
             <button type="submit" className="px-4 py-1.5 rounded-xl bg-[#0D2B5B] text-amber-300 text-xs font-extrabold">
@@ -4689,105 +3708,36 @@ function BentoDashboardHub({
             </button>
           </form>
         )}
-        {quickLinkError && (
-          <p role="alert" className="mb-3 text-xs font-bold text-rose-600 dark:text-rose-300">
-            {quickLinkError}
-          </p>
-        )}
 
-        <div
-          className="grid min-w-0 gap-2"
-          style={{
-            gridTemplateColumns: `repeat(${Math.max(1, quickLinks.length)}, minmax(0, 1fr))`
-          }}
-        >
-          {quickLinks.map((link, index) => (
-            <div
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {quickLinks.map(link => (
+            <a
               key={link.id}
-              className="min-w-0"
+              href={link.url}
+              target="_blank"
+              rel="noreferrer"
+              className={`group p-3.5 rounded-2xl border transition flex items-center justify-between hover:border-amber-400 ${
+                darkMode ? 'bg-slate-900/70 border-slate-800' : 'bg-[#F8FAFC] border-slate-200 hover:bg-white'
+              }`}
             >
-              <a
-                href={link.url}
-                target="_blank"
-                rel="noreferrer"
-                className={`group h-[76px] w-full min-w-0 p-2.5 rounded-2xl border transition flex items-center justify-between gap-1 hover:border-amber-400 ${
-                  darkMode ? 'bg-slate-900/70 border-slate-800' : 'bg-[#F8FAFC] border-slate-200 hover:bg-white'
-                }`}
-              >
-                <div className="min-w-0">
-                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-blue-50 text-[#0D2B5B] border border-blue-200/70">
-                    {link.tag}
-                  </span>
-                  <div className="font-extrabold text-xs mt-1.5 truncate group-hover:text-[#0D2B5B] dark:group-hover:text-amber-300">
-                    {link.name}
-                  </div>
-                  <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">{link.desc}</div>
+              <div className="min-w-0">
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-blue-50 text-[#0D2B5B] border border-blue-200/70">
+                  {link.tag}
+                </span>
+                <div className="font-extrabold text-xs mt-1.5 truncate group-hover:text-[#0D2B5B] dark:group-hover:text-amber-300">
+                  {link.name}
                 </div>
-                <ExternalLink className="w-4 h-4 opacity-40 group-hover:opacity-100 text-amber-500 shrink-0" />
-              </a>
-              {isCustomizingQuickLinks && (
-              <div className="mt-1 flex justify-end gap-1">
-                <button
-                  type="button"
-                  aria-label={`Move ${link.name} up`}
-                  title={`Move ${link.name} up`}
-                  disabled={index === 0}
-                  onClick={() => onMoveQuickLink(link.id, -1)}
-                  className="min-w-8 min-h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-[#0D2B5B] dark:text-slate-100 text-sm font-black hover:bg-blue-50 dark:hover:bg-slate-700 disabled:opacity-40"
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Move ${link.name} down`}
-                  title={`Move ${link.name} down`}
-                  disabled={index === quickLinks.length - 1}
-                  onClick={() => onMoveQuickLink(link.id, 1)}
-                  className="min-w-8 min-h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-[#0D2B5B] dark:text-slate-100 text-sm font-black hover:bg-blue-50 dark:hover:bg-slate-700 disabled:opacity-40"
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Remove ${link.name}`}
-                  title={`Remove ${link.name}`}
-                  onClick={() => {
-                    onRemoveQuickLink(link.id);
-                    showToast(`${link.name} removed from Quick Access.`);
-                  }}
-                  className="min-w-8 min-h-8 rounded-lg border border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-300 text-sm font-black hover:bg-rose-50 dark:hover:bg-rose-950"
-                >
-                  ×
-                </button>
+                <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">{link.desc}</div>
               </div>
-              )}
-            </div>
+              <ExternalLink className="w-4 h-4 opacity-40 group-hover:opacity-100 text-amber-500 shrink-0" />
+            </a>
           ))}
         </div>
       </div>
-
-      {widgetPreferences.visible.includes('staff-directory') && (
-        <BubbleStaffDirectory
-          currentUser={currentUser}
-          users={users}
-          tasks={tasks}
-          chatMessages={chatMessages}
-          readChannels={readChatChannels}
-          darkMode={darkMode}
-          compact
-          allowGroupActions
-          widgetOrder={widgetOrder('staff-directory')}
-          onNavigate={onNavigate}
-          onOpenDirectChat={onOpenDirectChat}
-          onStartGroupChat={onStartGroupChat}
-          onAssignTask={onAssignTask}
-          calendarEvents={calendarEvents}
-          birthdays={birthdays}
-        />
       )}
 
       {widgetPreferences.visible.includes('wifi-drop') && (
-        <section className={`mx-auto w-full max-w-2xl rounded-2xl border p-3 ${cardSurface}`} style={{ order: 999 }} aria-label="Office Wi-Fi Speed File Drop">
+        <section className={`mx-auto w-full max-w-2xl rounded-2xl border p-3 ${cardSurface}`} style={{ order: widgetOrder('wifi-drop') }} aria-label="Office Wi-Fi Speed File Drop">
           <div className="mb-2 flex items-center gap-2">
             <Wifi className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <div>
@@ -4803,24 +3753,28 @@ function BentoDashboardHub({
         </section>
       )}
 
-      {widgetPreferences.visible.includes('strategy-achievement') && (
-        <PriorityProgressWidget
-          variant="strategy"
-          gpsActivities={financeGpsActivities}
-          customStrategies={financeGpsSettings.customStrategies}
-          cardSurface={cardSurface}
-          widgetOrder={widgetOrder('strategy-achievement')}
+      {widgetPreferences.visible.includes('staff-directory') && (
+        <BubbleStaffDirectory
+          compact
+          allowGroupActions={false}
+          widgetOrder={widgetOrder('staff-directory')}
+          currentUser={currentUser}
+          users={users}
+          tasks={tasks}
+          chatMessages={chatMessages}
+          readChannels={readChannels}
+          darkMode={darkMode}
           onNavigate={onNavigate}
+          onOpenDirectChat={onOpenDirectChat}
+          onAssignTask={onAssignTask}
         />
       )}
 
-      {widgetPreferences.visible.includes('target-risk') && (
+      {widgetPreferences.visible.includes('finance-gps-summary') && (
         <PriorityProgressWidget
-          variant="risk"
-          gpsActivities={financeGpsActivities}
-          customStrategies={financeGpsSettings.customStrategies}
+          activities={financeGpsActivities}
           cardSurface={cardSurface}
-          widgetOrder={widgetOrder('target-risk')}
+          widgetOrder={widgetOrder('finance-gps-summary')}
           onNavigate={onNavigate}
         />
       )}
@@ -4835,6 +3789,7 @@ function BentoDashboardHub({
       )}
 
       {/* 2. Hero Greeting & Inspirational Quote Banner */}
+      {widgetPreferences.visible.includes('greeting') && (
       <div className="p-6 rounded-3xl bg-gradient-to-r from-[#0D2B5B] via-[#153E82] to-[#0A2249] text-white shadow-md border-b-4 border-amber-400 flex flex-col lg:flex-row lg:items-center justify-between gap-5" style={{ order: widgetOrder('greeting') }}>
         <div className="space-y-2 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-amber-300">
@@ -4850,10 +3805,7 @@ function BentoDashboardHub({
             {timeGreeting}, {currentUser.name}!
           </h1>
           <p className="text-xs sm:text-sm text-blue-100 italic">
-            “{dailyQuote.text}”
-            {dailyQuote.author && (
-              <span className="not-italic font-extrabold text-amber-300"> — {dailyQuote.author}</span>
-            )}
+            “{dailyQuote.text}” <span className="not-italic font-extrabold text-amber-300">— {dailyQuote.author}</span>
           </p>
         </div>
 
@@ -4872,6 +3824,7 @@ function BentoDashboardHub({
           </button>
         </div>
       </div>
+      )}
 
       {/* 3. Morning Readiness & Cut-Off Strip (Dinithi -> Shani -> Daily Entries Chain) */}
       {widgetPreferences.visible.includes('morning-readiness') && canViewMorningReadiness(currentUser) && (
@@ -4991,14 +3944,12 @@ function BentoDashboardHub({
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase">
-                <Activity className="w-3.5 h-3.5" /> Most Efficient Today · 1414 GPS
+                <Activity className="w-3.5 h-3.5" /> Most Efficient Today
               </span>
-              <span className="text-sm font-black text-emerald-600">{topEfficient.pct}% GPS</span>
+              <span className="text-sm font-black text-emerald-600">{topEfficient.pct}% Done</span>
             </div>
             <div className="font-black text-base">{topEfficient.user.name}</div>
-            <div className="text-xs text-slate-600 dark:text-slate-300 mb-3">
-              {topEfficient.user.roleTitle} · GPS target achievement
-            </div>
+            <div className="text-xs text-slate-600 dark:text-slate-300 mb-3">{topEfficient.user.roleTitle}</div>
             <div className="w-full h-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
               <div
                 style={{ width: `${topEfficient.pct}%` }}
@@ -5007,11 +3958,7 @@ function BentoDashboardHub({
             </div>
           </div>
           <div className="mt-3 text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between">
-            <span>
-              {topEfficient.total > 0
-                ? `Achieved GPS activities: ${topEfficient.achievedCount}/${topEfficient.total}`
-                : 'No 1414 GPS activities assigned'}
-            </span>
+            <span>Your Daily Progress: {myPct}%</span>
             <button
               onClick={() => onNavigate('reports')}
               className="min-h-9 px-3 py-1.5 rounded-lg border border-blue-200 dark:border-slate-600 bg-blue-50 dark:bg-slate-800 text-[#0D2B5B] dark:text-amber-300 text-xs font-black hover:bg-blue-100 dark:hover:bg-slate-700 transition"
@@ -5031,8 +3978,22 @@ function BentoDashboardHub({
               <span className="text-[11px] font-extrabold text-slate-600 dark:text-slate-300">Target: {targetMl} ml</span>
             </div>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              Based on your profile weight ({weightKg} kg), aim for <strong>{targetGlasses} glasses</strong> ({HYDRATION_GLASS_ML}ml each) and take a 5-min posture break every 90 mins.
+              Based on your profile weight ({weightKg} kg), aim for <strong>{targetGlasses} glasses</strong> (250ml each) and take a 5-min posture break every 90 mins.
             </p>
+            {!hydrationReminderDismissed && (
+              <div className="mt-3 rounded-2xl border border-sky-100 bg-[#F0F7FB] p-2.5 dark:bg-slate-900">
+                <p className="text-[11px] font-semibold leading-relaxed text-slate-700 dark:text-slate-200">
+                  Take a short walk with me, then drink a glass of water.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setHydrationReminderDismissed(true)}
+                  className="min-h-8 mt-1 px-2.5 rounded-lg border border-blue-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-[11px] font-extrabold text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-slate-700 transition"
+                >
+                  Remind me later
+                </button>
+              </div>
+            )}
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
             <div className="text-sm font-black text-[#0D2B5B] dark:text-amber-300">
@@ -5042,11 +4003,11 @@ function BentoDashboardHub({
               <button
                 onClick={() => {
                   onAddWaterGlass();
-                  onDismissHydrationReminder();
+                  setHydrationReminderDismissed(true);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-blue-700 text-white text-xs font-extrabold hover:bg-blue-800 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
               >
-                + Log {HYDRATION_GLASS_ML}ml Water
+                + Log 250ml Water
               </button>
             </div>
           </div>
@@ -5054,192 +4015,182 @@ function BentoDashboardHub({
       </div>
       )}
 
-      {/* 5. Shared Department Calendar */}
+      {/* 5. Interactive Monthly Calendar (Everyone vs Staff) + Team Directory */}
       {widgetPreferences.visible.includes('calendar') && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5" style={{ order: widgetOrder('calendar') }}>
-        <section className={`lg:col-span-12 p-4 sm:p-6 rounded-3xl border ${cardSurface} space-y-4`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 font-black text-base text-[#0D2B5B] dark:text-amber-300">
-                <Calendar className="w-5 h-5 text-amber-500" />
-                Finance Department Activity Calendar
-              </h2>
-              <p className="mt-1 text-xs opacity-70">Shared tasks, reminders, holidays, birthdays and approved leave.</p>
+        <div className={`lg:col-span-7 p-5 rounded-3xl border ${cardSurface} space-y-4`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-black text-sm text-[#0D2B5B] dark:text-amber-300">
+              <Calendar className="w-4 h-4 text-amber-500" />
+              <span>
+                {today.toLocaleString('default', { month: 'long' })} {year} — Department Calendar &amp; Scheduled Jobs
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label="Previous month"
-                onClick={() => changeCalendarMonth(-1)}
-                className="w-9 h-9 rounded-xl border font-black hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                ‹
-              </button>
-              <input
-                type="month"
-                aria-label="Choose calendar month and year"
-                value={`${year}-${String(month + 1).padStart(2, '0')}`}
-                onChange={event => {
-                  const [nextYear, nextMonth] = event.target.value.split('-').map(Number);
-                  if (!nextYear || !nextMonth) return;
-                  const selectedMonth = new Date(nextYear, nextMonth - 1, 1);
-                  setVisibleMonth(selectedMonth);
-                  setSelectedCalDate(
-                    `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`
-                  );
-                }}
-                className="h-9 w-40 rounded-xl border border-slate-200 bg-transparent px-2 text-center text-sm font-bold dark:border-slate-700"
-              />
-              <button
-                type="button"
-                aria-label="Next month"
-                onClick={() => changeCalendarMonth(1)}
-                className="w-9 h-9 rounded-xl border font-black hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                ›
-              </button>
-            </div>
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Selected: {selectedCalDate}</span>
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-extrabold text-slate-600 dark:text-slate-300 sm:text-xs">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <div key={day}>{day}</div>)}
-          </div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: firstDayOffset }).map((_, index) => (
-              <div key={`empty-${index}`} aria-hidden="true" />
+          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-extrabold text-slate-600 dark:text-slate-300">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
+              <div key={d}>{d}</div>
             ))}
-            {Array.from({ length: daysInMonth }).map((_, index) => {
-              const dayNum = index + 1;
+          </div>
+
+          <div className="grid grid-cols-7 gap-1 text-center text-xs">
+            {Array.from({ length: firstDayOffset }).map((_, i) => (
+              <div key={`empty-${i}`} />
+            ))}
+            {Array.from({ length: daysInMonth }).map((_, idx) => {
+              const dayNum = idx + 1;
               const dateIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-              const dayItems = getCalendarItemsForDate({
-                date: dateIso,
-                events: calendarEvents,
-                leaveRequests,
-                birthdays,
-                holidays,
-                userId: currentUser.id
-              });
+              const hasEvents = calendarEvents.some(
+                ev =>
+                  ev.date === dateIso &&
+                  ev.status === 'approved' &&
+                  (ev.assignedToId === 'everyone' || ev.assignedToId === currentUser.id || currentUser.isAdmin)
+              );
               const isSelected = selectedCalDate === dateIso;
-              const isToday = todayIso === dateIso;
               return (
                 <button
-                  type="button"
                   key={dateIso}
                   onClick={() => setSelectedCalDate(dateIso)}
-                  aria-label={`${dateIso}${dayItems.length ? `: ${dayItems.map(item => item.title).join(', ')}` : ''}`}
-                  className={`min-h-[76px] sm:min-h-[110px] p-1 sm:p-2 rounded-xl border text-left transition ${
+                  className={`py-2 rounded-xl font-bold transition relative ${
                     isSelected
-                      ? 'border-[#0D2B5B] bg-blue-50 ring-2 ring-blue-200 dark:bg-slate-800 dark:ring-blue-900'
-                      : 'border-slate-200 dark:border-slate-700 bg-[#FFFEFB] dark:bg-slate-900 hover:border-blue-300'
+                      ? 'bg-[#0D2B5B] text-amber-300 font-black'
+                      : 'border border-slate-200 dark:border-slate-700 bg-[#FFFEFB] dark:bg-slate-900 text-[#34445A] dark:text-slate-100 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black ${
-                    isToday ? 'bg-amber-400 text-[#0D2B5B]' : ''
-                  }`}>{dayNum}</span>
-                  <span className="mt-1 block space-y-1">
-                    {dayItems.slice(0, 2).map(item => (
-                      <span
-                        key={item.id}
-                        title={`${item.title}${item.detail ? ` — ${item.detail}` : ''}`}
-                        className={`flex min-w-0 items-center gap-1 rounded px-1 py-0.5 text-[8px] font-bold sm:text-[10px] ${calendarTypeStyles[item.type] || 'bg-slate-100 text-slate-700'}`}
-                      >
-                        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-                        <span className="min-w-0 truncate">{item.title}</span>
-                      </span>
-                    ))}
-                    {dayItems.length > 2 && (
-                      <span className="block truncate text-[8px] font-bold text-slate-500 sm:text-[10px]">
-                        +{dayItems.length - 2} more
-                      </span>
-                    )}
-                  </span>
+                  {dayNum}
+                  {hasEvents && <span className="block w-1.5 h-1.5 rounded-full bg-amber-400 mx-auto mt-0.5" />}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-            {[
-              ['holiday', 'Holiday'], ['birthday', 'Birthday'], ['leave', 'Approved leave'],
-              ['task', 'Task'], ['reminder', 'Reminder']
-            ].map(([type, label]) => (
-              <span key={type} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${calendarTypeStyles[type]}`}>
-                {label}
-              </span>
-            ))}
-            <span className="ml-auto self-center text-[10px] opacity-65">
-              {year > 2026 ? 'Holiday dates are subject to the annual Government Gazette.' : 'Sri Lankan public, mercantile and Poya holidays'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
-            <div className="space-y-2">
-              <h3 className="text-sm font-black text-[#0D2B5B] dark:text-amber-300">
-                Activities on {selectedCalDate}
-              </h3>
-              {selectedCalendarItems.length ? selectedCalendarItems.map(item => (
-                <div key={item.id} className="flex items-start gap-2 rounded-xl border border-slate-200 p-2.5 text-xs dark:border-slate-700">
-                  <span className={`mt-0.5 rounded px-2 py-0.5 text-[9px] font-black uppercase ${calendarTypeStyles[item.type] || 'bg-slate-100 text-slate-700'}`}>
-                    {item.type}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="font-extrabold">{item.title}</div>
-                    {item.detail && <div className="mt-0.5 opacity-70">{item.detail}</div>}
-                  </div>
-                </div>
-              )) : <p className="rounded-xl bg-slate-50 p-3 text-xs opacity-65 dark:bg-slate-900">No activities scheduled for this date.</p>}
-            </div>
-
-            <form onSubmit={handleAddCalendarItem} className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
-              <h3 className="text-sm font-black text-[#0D2B5B] dark:text-amber-300">Add a task or reminder</h3>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label className="text-[10px] font-bold">
-                  Type
-                  <select
-                    value={calItemType}
-                    onChange={event => setCalItemType(event.target.value)}
-                    className="mt-1 w-full rounded-xl border px-2.5 py-2 text-xs font-bold bg-transparent"
-                  >
-                    <option value="reminder" className="text-slate-900">Reminder</option>
-                    <option value="task" className="text-slate-900">Task</option>
-                  </select>
-                </label>
-                <label className="text-[10px] font-bold">
-                  For
-                  <select
-                    value={calAssigneeId}
-                    onChange={event => setCalAssigneeId(event.target.value)}
-                    className="mt-1 w-full rounded-xl border px-2.5 py-2 text-xs font-bold bg-transparent"
-                  >
-                    {!currentUser.isAdmin && <option value={currentUser.id} className="text-slate-900">Me</option>}
-                    {currentUser.isAdmin && <option value="everyone" className="text-slate-900">Everyone</option>}
-                    {currentUser.isAdmin && users.map(user => (
-                      <option key={user.id} value={user.id} className="text-slate-900">{user.name}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+          {/* Add Reminder / Scheduled Job Form */}
+          <form onSubmit={handleAddCalendarItem} className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={calItemType}
+                onChange={e => setCalItemType(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl border text-xs font-bold bg-transparent"
+              >
+                <option value="reminder" className="text-slate-900">Reminder</option>
+                <option value="scheduled_job" className="text-slate-900">Scheduled Job</option>
+              </select>
+              <select
+                value={calAssigneeId}
+                onChange={e => setCalAssigneeId(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl border text-xs font-bold bg-transparent"
+              >
+                <option value="everyone" className="text-slate-900">Everyone (All Staff)</option>
+                {users.map(u => (
+                  <option key={u.id} value={u.id} className="text-slate-900">
+                    {u.name.split(' ')[0]}
+                  </option>
+                ))}
+              </select>
               <input
                 type="text"
-                placeholder={`Activity for ${selectedCalDate}`}
+                placeholder={`Add event on ${selectedCalDate}...`}
                 value={calTitle}
-                onChange={event => setCalTitle(event.target.value)}
-                maxLength={160}
-                required
-                className="w-full rounded-xl border px-3 py-2 text-xs font-bold bg-transparent"
+                onChange={e => setCalTitle(e.target.value)}
+                className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl border text-xs font-bold bg-transparent"
               />
-              {calendarError && <p role="alert" className="text-xs font-bold text-rose-600">{calendarError}</p>}
-              <button
-                type="submit"
-                disabled={calendarBusy}
-                className="min-h-10 w-full rounded-xl bg-[#0D2B5B] px-4 py-2 text-xs font-black text-amber-300 disabled:opacity-50"
-              >
-                {calendarBusy ? 'Saving…' : 'Add to calendar'}
+              <button type="submit" className="px-3.5 py-1.5 rounded-xl bg-amber-400 text-[#0D2B5B] font-black text-xs">
+                Add
               </button>
-            </form>
+            </div>
+          </form>
+
+          {/* Events List for Selected Date */}
+          <div className="max-h-32 overflow-y-auto space-y-1.5">
+            {calendarEvents
+              .filter(
+                ev =>
+                  ev.date === selectedCalDate &&
+                  (ev.assignedToId === 'everyone' ||
+                    ev.assignedToId === currentUser.id ||
+                    ev.createdById === currentUser.id ||
+                    currentUser.isAdmin)
+              )
+              .map(ev => (
+                <div
+                  key={ev.id}
+                  className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] flex items-center justify-between"
+                >
+                  <div>
+                    <span className="font-extrabold">{ev.title}</span>
+                    <div className="opacity-65">
+                      {ev.type === 'scheduled_job' ? 'Scheduled Job' : 'Reminder'} •{' '}
+                      {ev.assignedToId === 'everyone'
+                        ? 'Everyone (All Staff)'
+                        : users.find(u => u.id === ev.assignedToId)?.name.split(' ')[0]}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${
+                      ev.status === 'approved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    {ev.status}
+                  </span>
+                </div>
+              ))}
           </div>
-        </section>
+        </div>
+
+        {/* Team Strip with Brain Colors & 1-Click Direct Message */}
+        <div className={`lg:col-span-5 p-5 rounded-3xl border ${cardSurface} space-y-3`}>
+          <div className="flex items-center justify-between">
+            <span className="font-black text-sm text-[#0D2B5B] dark:text-amber-300">
+              Finance Department Team ({users.length})
+            </span>
+            <span className="text-[11px] opacity-65">Click to 1-on-1 Chat</span>
+          </div>
+          <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
+            {users.map(u => (
+              <div
+                key={u.id}
+                onClick={() => u.id !== currentUser.id && onOpenDirectChat(u.id)}
+                className={`p-2.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex items-center justify-between transition ${
+                  u.id !== currentUser.id ? 'cursor-pointer hover:border-amber-400' : ''
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <EmployeeAvatar
+                    user={u}
+                    alt=""
+                    className="h-8 w-8 shrink-0 rounded-xl object-cover"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold truncate">
+                      {u.name} {u.onLeave && <span className="text-rose-500">(On Leave)</span>}
+                    </div>
+                    <div className="text-[10px] opacity-65 truncate">{u.roleTitle}</div>
+                  </div>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${
+                    BRAIN_COLOR_STYLES[u.brainColor]?.badge
+                  }`}
+                >
+                  {u.brainColor}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
+      )}
+      {widgetPreferences.visible.includes('recognition') && !hydrationReminderDismissed && (
+        <div className="hydration-screen-track" aria-hidden="true">
+          <div className="hydration-screen-walker">
+            <span className="hydration-screen-reminder-bubble border border-sky-200 bg-[#F0F7FB] text-[#34445A] shadow-md dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              Take a short walk, then drink some water!
+            </span>
+            <WalkingReminderCharacter className="h-20 w-16 shrink-0" />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -5248,367 +4199,6 @@ function BentoDashboardHub({
 // ============================================================================
 // 6. MY CONFIDENTIAL JD & KPI TASKS WORKSPACE
 // ============================================================================
-
-function LeaveManagementModule({ currentUser, users, requests, darkMode, onCreateRequest, onAction }) {
-  const isManager = currentUser.isAdmin || currentUser.isSuperUser;
-  const [employeeId, setEmployeeId] = useState(isManager ? users[0]?.id || '' : currentUser.id);
-  const [leaveType, setLeaveType] = useState(LEAVE_TYPES[0]);
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [reason, setReason] = useState('');
-  const [coveringPersonId, setCoveringPersonId] = useState('');
-  const [commentByRequest, setCommentByRequest] = useState({});
-  const [busyRequestId, setBusyRequestId] = useState('');
-  const [formBusy, setFormBusy] = useState(false);
-  const [error, setError] = useState('');
-  const cardSurface = darkMode ? 'bg-[#0F1B33] border-slate-800' : 'bg-white border-slate-200 shadow-sm';
-  const getName = id => users.find(user => user.id === id)?.name || id;
-  const myRequests = requests.filter(request =>
-    isManager ||
-    request.employeeId === currentUser.id ||
-    request.submittedById === currentUser.id ||
-    request.coveringPersonId === currentUser.id
-  );
-  const activeRequests = myRequests.filter(request =>
-    [LEAVE_STATUSES.PENDING_COVERING, LEAVE_STATUSES.PENDING_MANAGER].includes(request.status)
-  );
-  const historyRequests = myRequests.filter(request => !activeRequests.includes(request));
-
-  const getWorkflowState = (request, index) => {
-    if (request.status === LEAVE_STATUSES.CANCELLED) return index === 0 ? 'done' : 'skipped';
-    if (request.status === LEAVE_STATUSES.REJECTED) {
-      const rejectedAt = request.rejectionStage === 'covering_person' ? 1 : 2;
-      if (index < rejectedAt) return 'done';
-      if (index === rejectedAt) return 'rejected';
-      return 'skipped';
-    }
-    if (request.status === LEAVE_STATUSES.APPROVED) return 'done';
-    if (index === 0) return 'done';
-    const currentStage = request.status === LEAVE_STATUSES.PENDING_COVERING ? 1 : 2;
-    if (index < currentStage) return 'done';
-    if (index === currentStage) return 'current';
-    return 'skipped';
-  };
-
-  const submitRequest = async event => {
-    event.preventDefault();
-    setError('');
-    setFormBusy(true);
-    try {
-      await onCreateRequest({
-        employeeId: isManager ? employeeId : currentUser.id,
-        leaveType,
-        startDate,
-        endDate,
-        reason,
-        coveringPersonId
-      });
-      setReason('');
-      setCoveringPersonId('');
-      setStartDate(new Date().toISOString().slice(0, 10));
-      setEndDate(new Date().toISOString().slice(0, 10));
-    } catch (requestError) {
-      setError(requestError.message || 'Unable to submit the leave request.');
-    } finally {
-      setFormBusy(false);
-    }
-  };
-
-  const performAction = async (request, action) => {
-    const comment = (commentByRequest[request.id] || '').trim();
-    setError('');
-    if (action === 'reject' && !comment) {
-      setError('Add a rejection reason before rejecting a leave request.');
-      return;
-    }
-    setBusyRequestId(request.id);
-    try {
-      await onAction(request.id, action, comment);
-      setCommentByRequest(previous => ({ ...previous, [request.id]: '' }));
-    } catch (actionError) {
-      setError(actionError.message || 'Unable to update this leave request.');
-    } finally {
-      setBusyRequestId('');
-    }
-  };
-
-  const renderRequest = request => {
-    const steps = [
-      { label: 'Request', actorId: request.submittedById },
-      { label: 'Covering Person', actorId: request.coveringPersonId },
-      { label: 'Manager Final Approval', actorId: request.managerId },
-      { label: 'Department Calendar', actorId: null }
-    ];
-    const canCover = request.status === LEAVE_STATUSES.PENDING_COVERING &&
-      request.coveringPersonId === currentUser.id;
-    const canManagerApprove = request.status === LEAVE_STATUSES.PENDING_MANAGER && isManager;
-    const canCancel = request.employeeId === currentUser.id &&
-      [LEAVE_STATUSES.PENDING_COVERING, LEAVE_STATUSES.PENDING_MANAGER].includes(request.status);
-    const statusClass = {
-      pending_covering: 'bg-amber-100 text-amber-900',
-      pending_manager: 'bg-blue-100 text-blue-900',
-      approved: 'bg-emerald-100 text-emerald-900',
-      rejected: 'bg-rose-100 text-rose-900',
-      cancelled: 'bg-slate-200 text-slate-700'
-    }[request.status] || 'bg-slate-100 text-slate-700';
-
-    return (
-      <article key={request.id} className={`rounded-2xl border p-4 ${cardSurface}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h4 className="font-black text-sm text-[#0D2B5B] dark:text-amber-300">
-              {getName(request.employeeId)} · {request.leaveType} leave
-            </h4>
-            <p className="mt-1 text-xs opacity-75">
-              {request.startDate} – {request.endDate} · Cover: {getName(request.coveringPersonId)}
-            </p>
-            <p className="mt-1 text-xs">{request.reason}</p>
-            <p className="mt-1 text-[10px] opacity-65">
-              Submitted by {getName(request.submittedById)} · {new Date(request.createdAt).toLocaleString()}
-            </p>
-          </div>
-          <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase ${statusClass}`}>
-            {request.status.replaceAll('_', ' ')}
-          </span>
-        </div>
-
-        <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {steps.map((step, index) => {
-            const state = getWorkflowState(request, index);
-            return (
-              <li
-                key={step.label}
-                className={`rounded-xl border p-2 text-[10px] ${
-                  state === 'current'
-                    ? 'border-blue-500 bg-blue-50 text-blue-900 ring-2 ring-blue-100 dark:bg-blue-950/40 dark:text-blue-200'
-                    : state === 'rejected'
-                    ? 'border-rose-400 bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200'
-                    : state === 'done'
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200'
-                    : 'border-slate-200 text-slate-500 dark:border-slate-700'
-                }`}
-              >
-                <span className="block font-black">{step.label}</span>
-                <span className="mt-1 block">
-                  {state === 'current'
-                    ? `Action: ${getName(request.currentApproverId)}`
-                    : state === 'rejected'
-                    ? `Rejected by ${getName(request.rejectedById)}`
-                    : state === 'done' && step.actorId
-                    ? getName(step.actorId)
-                    : state === 'done' && index === 3
-                    ? 'Automatically updated'
-                    : state === 'skipped' && request.status === LEAVE_STATUSES.CANCELLED
-                    ? 'Cancelled'
-                    : 'Waiting'}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-
-        {request.status === LEAVE_STATUSES.REJECTED && (
-          <p className="mt-3 rounded-xl bg-rose-50 p-2.5 text-xs text-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
-            Rejected at {request.rejectionStage?.replace('_', ' ')} stage by {getName(request.rejectedById)}
-            {request.rejectedAt ? ` on ${new Date(request.rejectedAt).toLocaleString()}` : ''}.
-            {' '}{request.rejectionStage === 'covering_person' ? request.coveringComment : request.managerComment}
-          </p>
-        )}
-
-        {(canCover || canManagerApprove) && (
-          <div className="mt-3 space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">
-            <p className="text-[11px] font-bold">
-              {canCover ? 'Your covering-person review is required.' : 'Your final manager decision is required.'}
-            </p>
-            <textarea
-              value={commentByRequest[request.id] || ''}
-              onChange={event => setCommentByRequest(previous => ({
-                ...previous,
-                [request.id]: event.target.value
-              }))}
-              maxLength={1000}
-              rows={2}
-              placeholder="Comments / rejection reason"
-              className="w-full rounded-xl border px-3 py-2 text-xs bg-transparent"
-            />
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busyRequestId === request.id}
-                onClick={() => performAction(request, 'approve')}
-                className="min-h-9 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
-              >
-                {busyRequestId === request.id ? 'Saving…' : 'Approve'}
-              </button>
-              <button
-                type="button"
-                disabled={busyRequestId === request.id}
-                onClick={() => performAction(request, 'reject')}
-                className="min-h-9 rounded-xl bg-rose-700 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
-              >
-                Reject
-              </button>
-              {canCancel && (
-                <button
-                  type="button"
-                  disabled={busyRequestId === request.id}
-                  onClick={() => performAction(request, 'cancel')}
-                  className="min-h-9 rounded-xl border px-4 py-2 text-xs font-black"
-                >
-                  Cancel request
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        <details className="mt-3">
-          <summary className="cursor-pointer text-[11px] font-bold">Approval history ({request.history.length})</summary>
-          <div className="mt-2 space-y-2">
-            {request.history.map((entry, index) => (
-              <div key={`${request.id}-history-${index}`} className="rounded-lg bg-slate-50 p-2 text-[10px] dark:bg-slate-900">
-                <strong>{getName(entry.actorId)}</strong> {entry.action.replaceAll('_', ' ')} · {entry.stage.replaceAll('_', ' ')}
-                <div className="opacity-65">{new Date(entry.createdAt).toLocaleString()}</div>
-                {entry.comment && <div className="mt-1">{entry.comment}</div>}
-              </div>
-            ))}
-          </div>
-        </details>
-      </article>
-    );
-  };
-
-  return (
-    <div className="space-y-5">
-      <header className={`rounded-3xl border p-5 ${cardSurface}`}>
-        <h2 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">Leave Management</h2>
-        <p className="mt-1 text-xs opacity-70">
-          Requests move from Covering Person approval to Manager final approval. Only approved leave appears on the shared calendar.
-        </p>
-      </header>
-
-      <form onSubmit={submitRequest} className={`grid grid-cols-1 gap-3 rounded-3xl border p-5 sm:grid-cols-2 xl:grid-cols-3 ${cardSurface}`}>
-        <h3 className="sm:col-span-2 xl:col-span-3 text-sm font-black text-[#0D2B5B] dark:text-amber-300">
-          {isManager ? 'Request or assign leave' : 'Request leave'}
-        </h3>
-        {isManager && (
-          <label className="text-xs font-bold">
-            Employee
-            <select value={employeeId} onChange={event => setEmployeeId(event.target.value)} required className="mt-1 w-full rounded-xl border px-3 py-2 bg-transparent">
-              {users.map(user => <option key={user.id} value={user.id} className="text-slate-900">{user.name}</option>)}
-            </select>
-          </label>
-        )}
-        <label className="text-xs font-bold">
-          Leave type
-          <select value={leaveType} onChange={event => setLeaveType(event.target.value)} className="mt-1 w-full rounded-xl border px-3 py-2 bg-transparent">
-            {LEAVE_TYPES.map(type => <option key={type} value={type} className="text-slate-900">{type}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-bold">
-          Covering person
-          <select value={coveringPersonId} onChange={event => setCoveringPersonId(event.target.value)} required className="mt-1 w-full rounded-xl border px-3 py-2 bg-transparent">
-            <option value="" className="text-slate-900">Select a colleague</option>
-            {users.filter(user => user.id !== (isManager ? employeeId : currentUser.id)).map(user => (
-              <option key={user.id} value={user.id} className="text-slate-900">{user.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs font-bold">
-          Start date
-          <input type="date" min={new Date().toISOString().slice(0, 10)} value={startDate} onChange={event => {
-            setStartDate(event.target.value);
-            if (endDate < event.target.value) setEndDate(event.target.value);
-          }} required className="mt-1 w-full rounded-xl border px-3 py-2 bg-transparent" />
-        </label>
-        <label className="text-xs font-bold">
-          End date
-          <input type="date" min={startDate} value={endDate} onChange={event => setEndDate(event.target.value)} required className="mt-1 w-full rounded-xl border px-3 py-2 bg-transparent" />
-        </label>
-        <label className="text-xs font-bold sm:col-span-2 xl:col-span-3">
-          Reason
-          <textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000} rows={3} required className="mt-1 w-full rounded-xl border px-3 py-2 bg-transparent" placeholder="Reason for leave" />
-        </label>
-        {error && <p role="alert" className="sm:col-span-2 xl:col-span-3 text-xs font-bold text-rose-600">{error}</p>}
-        <button type="submit" disabled={formBusy} className="min-h-10 rounded-xl bg-[#0D2B5B] px-4 py-2 text-xs font-black text-amber-300 disabled:opacity-50 sm:col-span-2 xl:col-span-3">
-          {formBusy ? 'Submitting…' : 'Submit for covering-person approval'}
-        </button>
-      </form>
-
-      <section className="space-y-3">
-        <h3 className="text-sm font-black text-[#0D2B5B] dark:text-amber-300">
-          {isManager ? 'Department leave requests' : 'My requests and assigned reviews'}
-        </h3>
-        {activeRequests.length
-          ? activeRequests.map(renderRequest)
-          : <p className={`rounded-2xl border p-4 text-xs opacity-70 ${cardSurface}`}>No leave approvals are waiting for action.</p>}
-      </section>
-
-      <section className="space-y-3">
-        <h3 className="text-sm font-black text-[#0D2B5B] dark:text-amber-300">Completed and cancelled requests</h3>
-        {historyRequests.length
-          ? historyRequests.map(renderRequest)
-          : <p className={`rounded-2xl border p-4 text-xs opacity-70 ${cardSurface}`}>No completed leave requests yet.</p>}
-      </section>
-    </div>
-  );
-}
-
-function NotificationCenter({ notifications, darkMode, onMarkRead }) {
-  const [error, setError] = useState('');
-  const [busyId, setBusyId] = useState('');
-  const cardSurface = darkMode ? 'bg-[#0F1B33] border-slate-800' : 'bg-white border-slate-200 shadow-sm';
-
-  const markRead = async notification => {
-    setError('');
-    setBusyId(notification.id);
-    try {
-      await onMarkRead(notification.id);
-    } catch (readError) {
-      setError(readError.message || 'Unable to mark this notification as read.');
-    } finally {
-      setBusyId('');
-    }
-  };
-
-  return (
-    <section className={`rounded-3xl border p-5 ${cardSurface}`}>
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">Notification Center</h2>
-          <p className="mt-1 text-xs opacity-70">Leave approvals, job start and end times, hydration, posture breaks, and calendar reminders.</p>
-        </div>
-        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-900">
-          {notifications.filter(notification => !notification.readAt).length} unread
-        </span>
-      </div>
-      {error && <p role="alert" className="mt-3 text-xs font-bold text-rose-600">{error}</p>}
-      <div className="mt-4 space-y-2">
-        {notifications.length ? notifications.map(notification => (
-          <article key={notification.id} className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border p-3 ${
-            notification.readAt ? 'border-slate-200 opacity-70 dark:border-slate-700' : 'border-amber-300 bg-amber-50/60 dark:bg-amber-950/20'
-          }`}>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-xs font-black">{notification.title}</h3>
-              <p className="mt-1 text-xs">{notification.message}</p>
-              <p className="mt-1 text-[10px] opacity-65">{new Date(notification.createdAt).toLocaleString()}</p>
-            </div>
-            {!notification.readAt && (
-              <button
-                type="button"
-                disabled={busyId === notification.id}
-                onClick={() => markRead(notification)}
-                className="rounded-lg border px-3 py-1.5 text-[10px] font-black disabled:opacity-50"
-              >
-                {busyId === notification.id ? 'Saving…' : 'Mark read'}
-              </button>
-            )}
-          </article>
-        )) : <p className="rounded-2xl bg-slate-50 p-4 text-xs opacity-70 dark:bg-slate-900">No notifications yet.</p>}
-      </div>
-    </section>
-  );
-}
 
 function PettyCashLedgerPanel({ currentUser, pettyCashJob, darkMode, eyeCareMode, onAddPettyCashEntry }) {
   const [entryDate, setEntryDate] = useState(() => {
@@ -6347,7 +4937,6 @@ function MonthEndClosingPortal({
 function BankReconciliationPortal({
   currentUser,
   users,
-  subordinateIds,
   bankRecs,
   darkMode,
   eyeCareMode,
@@ -6364,10 +4953,7 @@ function BankReconciliationPortal({
     ? 'bg-white border-amber-200/70 shadow-sm'
     : 'bg-white border-slate-200 shadow-sm';
 
-  const visibleUserIds = new Set([currentUser.id, ...subordinateIds]);
-  const visibleUsers = users.filter(user => visibleUserIds.has(user.id));
   const visibleRecs = bankRecs.filter(r => {
-    if (!visibleUserIds.has(r.userId)) return false;
     if (filterStaff !== 'all' && r.userId !== filterStaff) return false;
     if (filterTag !== 'all' && r.tag !== filterTag) return false;
     return true;
@@ -6401,8 +4987,8 @@ function BankReconciliationPortal({
             onChange={e => setFilterStaff(e.target.value)}
             className="px-3 py-2 rounded-xl border text-xs font-extrabold bg-transparent"
           >
-            <option value="all" className="text-slate-900">{currentUser.isAdmin ? 'All 81 Accounts' : 'All Team Accounts'}</option>
-            {visibleUsers.map(u => (
+            <option value="all" className="text-slate-900">All 81 Accounts</option>
+            {users.map(u => (
               <option key={u.id} value={u.id} className="text-slate-900">
                 {u.name} ({bankRecs.filter(r => r.userId === u.id).length})
               </option>
@@ -6424,10 +5010,7 @@ function BankReconciliationPortal({
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-2 font-black text-xs text-[#0D2B5B] dark:text-amber-300">
-                    <BankLogo bankName={rec.account} />
-                    <span>{rec.account}</span>
-                  </div>
+                  <div className="font-black text-xs text-[#0D2B5B] dark:text-amber-300">{rec.account}</div>
                   <div className="text-[11px] opacity-70">Assigned: {owner?.name}</div>
                 </div>
                 <button
@@ -6472,7 +5055,7 @@ function BankReconciliationPortal({
                   onChange={e => onReassignRec(rec.id, e.target.value)}
                   className="w-full px-2.5 py-1 rounded-xl border text-[11px] font-bold bg-transparent"
                 >
-                  {visibleUsers.map(u => (
+                  {users.map(u => (
                     <option key={u.id} value={u.id} className="text-slate-900">
                       Reassign to: {u.name}
                     </option>
@@ -6746,39 +5329,25 @@ function DailyEntriesAllocationPortal({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">
-                Statement Transaction Allocation
+                Statement Transaction Allocation (Sampath 09810004042 &amp; Seylan 013012776905002)
               </h2>
-              <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                <span className="inline-flex items-center gap-1.5">
-                  <BankLogo bankName="Sampath Bank" />
-                  Sampath 09810004042
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <BankLogo bankName="Seylan Bank" />
-                  Seylan 013012776905002
-                </span>
-              </div>
               <p className="text-xs opacity-70">
                 Search by Ref/Cheque/Narration/Amount, use Smart Rule Suggestions, or assign One-by-One / Bulk (`Shift+Click` or `Assign Filtered`).
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 rounded-xl border px-2">
-                <BankLogo bankName={selectedBank} />
-                <select
-                  aria-label="Select statement bank"
-                  value={selectedBank}
-                  onChange={e => setSelectedBank(e.target.value)}
-                  className="py-2 text-xs font-extrabold bg-transparent outline-none"
-                >
-                  <option value="Sampath Bank - 09810004042 (HO Main)" className="text-slate-900">
-                    Sampath Bank - 09810004042 (HO Main)
-                  </option>
-                  <option value="Seylan Bank - 013012776905002 (HO2)" className="text-slate-900">
-                    Seylan Bank - 013012776905002 (HO2)
-                  </option>
-                </select>
-              </label>
+              <select
+                value={selectedBank}
+                onChange={e => setSelectedBank(e.target.value)}
+                className="px-3 py-2 rounded-xl border text-xs font-extrabold bg-transparent"
+              >
+                <option value="Sampath Bank - 09810004042 (HO Main)" className="text-slate-900">
+                  Sampath Bank - 09810004042 (HO Main)
+                </option>
+                <option value="Seylan Bank - 013012776905002 (HO2)" className="text-slate-900">
+                  Seylan Bank - 013012776905002 (HO2)
+                </option>
+              </select>
 
               <label className="px-4 py-2 rounded-xl bg-amber-400 text-[#0D2B5B] font-black text-xs cursor-pointer hover:bg-amber-300 transition flex items-center gap-1.5">
                 <Upload className="w-3.5 h-3.5" />
@@ -7075,10 +5644,7 @@ function DailyEntriesAllocationPortal({
                         {entry.side} • Rs. {entry.amount.toLocaleString()}
                       </span>
                       <FourStageBadge status={entry.status} />
-                      <span className="inline-flex items-center gap-1.5 font-bold opacity-70">
-                        <BankLogo bankName={entry.bank} />
-                        {entry.bank}
-                      </span>
+                      <span className="font-bold opacity-70">{entry.bank}</span>
                       {entry.acknowledged && (
                         <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#0D2B5B] text-[10px] font-extrabold">
                           Ack: {entry.ackAt}
@@ -7145,8 +5711,7 @@ function DailyEntriesAllocationPortal({
           <div className="w-full max-w-5xl max-h-[85vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#0F1B33] border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="flex items-center gap-2 text-lg font-black text-[#0D2B5B] dark:text-amber-300">
-                  <BankLogo bankName={selectedBank} size="md" />
+                <h3 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">
                   Full Statement Preview — {selectedBank}
                 </h3>
                 <p className="text-xs opacity-70">File: {statementFile} • Exact Statement Ledger Columns</p>
@@ -7313,9 +5878,8 @@ function TeamTreeApprovalView({
                     </span>
                   )}
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 opacity-70">
-                  <BankLogo bankName={e.bank} />
-                  <span>{e.bank} • Rs. {e.amount.toLocaleString()} • {e.pendingReason || 'Submitted for approval'}</span>
+                <div className="opacity-70 mt-0.5">
+                  {e.bank} • Rs. {e.amount.toLocaleString()} • {e.pendingReason || 'Submitted for approval'}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -7550,81 +6114,25 @@ function TeamTreeApprovalView({
 // 11. REPORTS & ANALYTICS PORTAL (Standardized Day-End Handover PDF + CSV)
 // ============================================================================
 
-function ReportsAnalyticsPortal({
-  currentUser,
-  users,
-  tasks,
-  bankRecs,
-  allocatedEntries,
-  dutyInRecords,
-  monthEndItems,
-  financeGpsActivities,
-  financeGpsSettings,
-  financeGpsManagerNotes,
-  collectionPulseReport,
-  leaveRequests,
-  calendarEvents,
-  birthdays,
-  pledgeRatings,
-  ideas,
-  feedbacks,
-  pettyCashJob,
-  waterGlassesByUser,
-  darkMode,
-  showToast
-}) {
-  const reportableUserIds = new Set(
-    currentUser.isAdmin
-      ? users.map(user => user.id)
-      : [currentUser.id, ...getSubordinateIds(currentUser.id, users)]
-  );
-  const reportUsers = users.filter(user => reportableUserIds.has(user.id));
-  const reportTasks = tasks.filter(task => reportableUserIds.has(task.userId));
-  const reportBankRecs = bankRecs.filter(record => reportableUserIds.has(record.userId));
-  const reportEntries = allocatedEntries.filter(entry => reportableUserIds.has(entry.assigneeId));
-  const reportDutyInRecords = Object.fromEntries(
-    Object.entries(dutyInRecords).filter(([userId]) => reportableUserIds.has(userId))
-  );
-  const reportMonthEndItems = monthEndItems
-    .filter(item => reportableUserIds.has(item.ownerId))
-    .map(item => ({
-      ...item,
-      audit: item.audit?.filter(entry => reportableUserIds.has(entry.actorId)) || []
-    }));
-  const reportLeaveRequests = leaveRequests.filter(request => reportableUserIds.has(request.employeeId));
-  const reportCalendarEvents = calendarEvents.filter(event =>
-    !event.assignedToId || event.assignedToId === 'everyone' || reportableUserIds.has(event.assignedToId)
-  );
-  const reportBirthdays = birthdays.filter(birthday => reportableUserIds.has(birthday.userId));
-  const reportPledgeRatings = pledgeRatings.filter(rating =>
-    reportableUserIds.has(rating.fromUserId) && reportableUserIds.has(rating.toUserId)
-  );
-  const reportIdeas = ideas.filter(idea => reportableUserIds.has(idea.authorId));
-  const reportFeedbacks = feedbacks.filter(feedback =>
-    feedback.anonymous || reportableUserIds.has(feedback.authorId)
-  );
-  const reportWaterGlassesByUser = Object.fromEntries(
-    Object.entries(waterGlassesByUser).filter(([userId]) => reportableUserIds.has(userId))
-  );
-  const todayStr = new Date().toISOString().slice(0, 10);
+function ReportsAnalyticsPortal({ currentUser, users, tasks, bankRecs, allocatedEntries, dutyInRecords, darkMode }) {
+  const todayStr = '2026-11-23';
   const [fromDate, setFromDate] = useState(todayStr);
   const [toDate, setToDate] = useState(todayStr);
   const [selectedEmpId, setSelectedEmpId] = useState(currentUser.id);
   const cardSurface = darkMode ? 'bg-[#0F1B33] border-slate-800' : 'bg-white border-slate-200 shadow-sm';
-  const validSelectedEmpId = reportableUserIds.has(selectedEmpId) ? selectedEmpId : currentUser.id;
 
   const handlePrintEmployeeDayEndPdf = () => {
-    const emp = reportUsers.find(u => u.id === validSelectedEmpId) || currentUser;
-    const empTasks = reportTasks.filter(t => t.userId === emp.id);
-    const empRecs = reportBankRecs.filter(r => r.userId === emp.id);
-    const empEntries = reportEntries.filter(e => e.assigneeId === emp.id);
+    const emp = users.find(u => u.id === selectedEmpId) || currentUser;
+    const empTasks = tasks.filter(t => t.userId === emp.id);
+    const empRecs = bankRecs.filter(r => r.userId === emp.id);
+    const empEntries = allocatedEntries.filter(e => e.assigneeId === emp.id);
 
     const win = window.open('', '_blank', 'width=920,height=740');
     if (!win) return;
     win.document.write(`
       <html>
         <head>
-          <title>FLi Arc - Standardized Day-End Handover Report (${emp.name})</title>
+          <title>FLi Pinnacle - Standardized Day-End Handover Report (${emp.name})</title>
           <style>
             body { font-family: Arial, sans-serif; padding: 28px; color: #0f172a; }
             .header { border-bottom: 3px solid #0D2B5B; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; }
@@ -7638,13 +6146,13 @@ function ReportsAnalyticsPortal({
         <body>
           <div class="header">
             <div>
-              <div style="font-size:20px;font-weight:900;color:#0D2B5B;">FLi Arc — Future Life Investments Limited</div>
+              <div style="font-size:20px;font-weight:900;color:#0D2B5B;">FLi Pinnacle — Future Life Investments Limited</div>
               <div style="font-size:13px;font-weight:bold;margin-top:4px;">Standardized Day-End Handover &amp; Activity Report</div>
             </div>
             <div style="text-align:right;font-size:12px;">
               <span class="badge">${emp.empCode}</span><br/>
               <strong>${emp.name}</strong> (${emp.roleTitle})<br/>
-              Period: ${fromDate} to ${toDate} | Duty In: ${reportDutyInRecords[emp.id] || '08:30 AM'}
+              Period: ${fromDate} to ${toDate} | Duty In: ${dutyInRecords[emp.id] || '08:30 AM'}
             </div>
           </div>
 
@@ -7706,32 +6214,6 @@ function ReportsAnalyticsPortal({
 
   return (
     <div className="space-y-5">
-      <ReportExportCenter
-        currentUser={currentUser}
-        darkMode={darkMode}
-        showToast={showToast}
-        data={{
-          currentUser,
-            users: reportUsers,
-            tasks: reportTasks,
-            bankRecs: reportBankRecs,
-            allocatedEntries: reportEntries,
-            dutyInRecords: reportDutyInRecords,
-            monthEndItems: reportMonthEndItems,
-          financeGpsActivities,
-          financeGpsSettings,
-          financeGpsManagerNotes,
-          collectionPulseReport,
-            leaveRequests: reportLeaveRequests,
-            calendarEvents: reportCalendarEvents,
-            birthdays: reportBirthdays,
-            pledgeRatings: reportPledgeRatings,
-            ideas: reportIdeas,
-            feedbacks: reportFeedbacks,
-          pettyCashJob,
-            waterGlassesByUser: reportWaterGlassesByUser
-        }}
-      />
       <div className={`p-5 rounded-3xl border ${cardSurface} flex flex-wrap items-center justify-between gap-3`}>
         <div>
           <h2 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">
@@ -7757,11 +6239,11 @@ function ReportsAnalyticsPortal({
             className="px-3 py-1.5 rounded-xl border font-bold bg-transparent"
           />
           <select
-            value={validSelectedEmpId}
+            value={selectedEmpId}
             onChange={e => setSelectedEmpId(e.target.value)}
             className="px-3 py-1.5 rounded-xl border font-extrabold bg-transparent"
           >
-            {reportUsers.map(u => (
+            {users.map(u => (
               <option key={u.id} value={u.id} className="text-slate-900">
                 {u.name}
               </option>
@@ -7786,27 +6268,27 @@ function ReportsAnalyticsPortal({
             action: () =>
               downloadCsv(`FLi_DayEnd_Handover_${fromDate}.csv`, [
                 ['Employee', 'Duty In', 'KPIs Done', 'Pending KPIs', 'Recs Done', 'Entries Handled/Escalated'],
-                ...reportUsers.map(u => [
+                ...users.map(u => [
                   u.name,
-                  reportDutyInRecords[u.id] || 'Pending',
-                  reportTasks.filter(t => t.userId === u.id && t.status !== 'pending').length,
-                  reportTasks.filter(t => t.userId === u.id && t.status === 'pending').length,
-                  `${reportBankRecs.filter(r => r.userId === u.id && r.status === 'completed').length}/${reportBankRecs.filter(r => r.userId === u.id).length}`,
-                  reportEntries.filter(e => e.assigneeId === u.id).length
+                  dutyInRecords[u.id] || 'Pending',
+                  tasks.filter(t => t.userId === u.id && t.status !== 'pending').length,
+                  tasks.filter(t => t.userId === u.id && t.status === 'pending').length,
+                  `${bankRecs.filter(r => r.userId === u.id && r.status === 'completed').length}/${bankRecs.filter(r => r.userId === u.id).length}`,
+                  allocatedEntries.filter(e => e.assigneeId === u.id).length
                 ])
               ])
           },
           {
             title: 'Duty-In & Attendance Report',
-            desc: 'First login Duty-In timestamps for your reporting line',
+            desc: 'First login Duty-In timestamps across all 13 staff',
             action: () =>
               downloadCsv(`FLi_Attendance_${fromDate}_to_${toDate}.csv`, [
                 ['Emp Code', 'Name', 'Role', 'Duty In Time', 'Leave Status'],
-                ...reportUsers.map(u => [
+                ...users.map(u => [
                   u.empCode,
                   u.name,
                   u.roleTitle,
-                  reportDutyInRecords[u.id] || 'Absent/Pending',
+                  dutyInRecords[u.id] || 'Absent/Pending',
                   u.onLeave ? 'On Leave' : 'Present'
                 ])
               ])
@@ -7817,8 +6299,8 @@ function ReportsAnalyticsPortal({
             action: () =>
               downloadCsv(`FLi_Time_Analysis_${fromDate}.csv`, [
                 ['Employee', 'KPI', 'Time Slot', 'Allocated (Min)', 'Actual (Min)', 'Status'],
-                ...reportTasks.map(t => [
-                  reportUsers.find(u => u.id === t.userId)?.name,
+                ...tasks.map(t => [
+                  users.find(u => u.id === t.userId)?.name,
                   t.title,
                   t.timeSlot,
                   t.allocatedMinutes,
@@ -7828,12 +6310,12 @@ function ReportsAnalyticsPortal({
               ])
           },
           {
-            title: 'Bank Reconciliations Audit',
-            desc: `Includes ${reportBankRecs.length} accounts within your reporting scope`,
+            title: 'Bank Reconciliations (81) Audit',
+            desc: 'Complete variance tags & remarks for all 81 accounts',
             action: () =>
               downloadCsv(`FLi_Bank_Reconciliations_${fromDate}.csv`, [
                 ['Account', 'Assigned Officer', 'Variance Tag', 'Status', 'Remarks'],
-                ...reportBankRecs.map(r => [r.account, reportUsers.find(u => u.id === r.userId)?.name, r.tag, r.status, r.remark])
+                ...bankRecs.map(r => [r.account, users.find(u => u.id === r.userId)?.name, r.tag, r.status, r.remark])
               ])
           }
         ].map((rep, idx) => (
@@ -7860,15 +6342,7 @@ function ReportsAnalyticsPortal({
 // 12. EMPLOYEE PROFILE, HEALTH, AUTO TENURE & CV (View Mode + Edit Mode)
 // ============================================================================
 
-function EmployeeProfileSettings({
-  currentUser,
-  users,
-  darkMode,
-  dateOfBirth,
-  onSaveDateOfBirth,
-  onChangePassword,
-  onSubmitProfileUpdate
-}) {
+function EmployeeProfileSettings({ currentUser, users, darkMode, onChangePassword, onSubmitProfileUpdate }) {
   const [isEditing, setIsEditing] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -7881,9 +6355,6 @@ function EmployeeProfileSettings({
   const [bio, setBio] = useState(currentUser.bio);
   const [photoUrl, setPhotoUrl] = useState(currentUser.photoUrl || '');
   const [gender, setGender] = useState(currentUser.gender || 'unspecified');
-  const [profileBirthDate, setProfileBirthDate] = useState(dateOfBirth || '');
-  const [birthdayError, setBirthdayError] = useState('');
-  const [birthdaySaving, setBirthdaySaving] = useState(false);
   const [heightCm, setHeightCm] = useState(currentUser.health?.heightCm || 165);
   const [weightKg, setWeightKg] = useState(currentUser.health?.weightKg || 60);
   const [bloodGroup, setBloodGroup] = useState(currentUser.health?.bloodGroup || 'O+');
@@ -7897,22 +6368,6 @@ function EmployeeProfileSettings({
   const cardSurface = darkMode ? 'bg-[#0F1B33] border-slate-800' : 'bg-white border-slate-200 shadow-sm';
   const superior = users.find(u => u.id === currentUser.supervisorId);
   const waterMl = Math.round(Number(weightKg || 60) * 35);
-
-  useEffect(() => {
-    setProfileBirthDate(dateOfBirth || '');
-  }, [dateOfBirth]);
-
-  const saveBirthday = async () => {
-    setBirthdayError('');
-    setBirthdaySaving(true);
-    try {
-      await onSaveDateOfBirth(profileBirthDate);
-    } catch (error) {
-      setBirthdayError(error.message || 'Unable to save your birthday.');
-    } finally {
-      setBirthdaySaving(false);
-    }
-  };
 
   const handlePhotoUpload = (e) => {
     const file = e.target.files?.[0];
@@ -7994,8 +6449,6 @@ function EmployeeProfileSettings({
             <div><strong>Corporate Email:</strong> {currentUser.email}</div>
             <div><strong>Contact:</strong> {currentUser.phone}</div>
             <div><strong>Bio:</strong> {currentUser.bio}</div>
-            <div><strong>Date of Birth:</strong> {dateOfBirth || 'Not added'}</div>
-            <div className="text-[10px] opacity-65">Only month and day are shared with the department calendar.</div>
           </div>
 
           <div className={`p-5 rounded-3xl border ${cardSurface} space-y-2 text-xs`}>
@@ -8004,7 +6457,7 @@ function EmployeeProfileSettings({
             </div>
             <div><strong>Height:</strong> {heightCm} cm • <strong>Weight:</strong> {weightKg} kg</div>
             <div><strong>Blood Group:</strong> {bloodGroup}</div>
-            <div><strong>Recommended Daily Water:</strong> {waterMl} ml ({Math.round(waterMl / HYDRATION_GLASS_ML)} glasses)</div>
+            <div><strong>Recommended Daily Water:</strong> {waterMl} ml ({Math.round(waterMl / 250)} glasses)</div>
             <div><strong>Wellness Note:</strong> {healthNotes || 'Active'}</div>
           </div>
 
@@ -8053,30 +6506,6 @@ function EmployeeProfileSettings({
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} className="w-full text-xs" />
               <p className="mt-1 text-[10px] opacity-70">Uploaded photo overrides the default illustration.</p>
             </div>
-          </div>
-          <div className="grid grid-cols-1 gap-2 rounded-2xl border border-purple-200 bg-purple-50/60 p-3 dark:border-purple-900 dark:bg-purple-950/20 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <label className="font-bold">
-              Date of Birth
-              <input
-                type="date"
-                value={profileBirthDate}
-                max={new Date().toISOString().slice(0, 10)}
-                onChange={event => setProfileBirthDate(event.target.value)}
-                className="mt-1 w-full rounded-xl border px-3 py-2 font-bold bg-transparent"
-              />
-              <span className="mt-1 block text-[10px] font-normal opacity-70">
-                Your birth year stays private; the department calendar shows only your birthday.
-              </span>
-            </label>
-            <button
-              type="button"
-              disabled={birthdaySaving}
-              onClick={saveBirthday}
-              className="min-h-10 rounded-xl bg-purple-700 px-4 py-2 font-black text-white disabled:opacity-50"
-            >
-              {birthdaySaving ? 'Saving…' : 'Save Birthday'}
-            </button>
-            {birthdayError && <p role="alert" className="text-xs font-bold text-rose-600 sm:col-span-2">{birthdayError}</p>}
           </div>
           <div>
             <label className="font-bold block mb-1">Professional Summary</label>
@@ -8511,7 +6940,7 @@ function IdeaHubPortal({ currentUser, users, ideas, categories, darkMode, onAddC
   return (
     <div className="space-y-5">
       <div className={`p-5 rounded-3xl border ${cardSurface} space-y-3`}>
-        <h2 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">FLi Arc New Idea Hub</h2>
+        <h2 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">FLi Pinnacle New Idea Hub</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
           <input placeholder="Idea Title..." value={title} onChange={e => setTitle(e.target.value)} className="px-3 py-2 rounded-xl border font-bold bg-transparent" />
           <select value={category} onChange={e => setCategory(e.target.value)} className="px-3 py-2 rounded-xl border font-bold bg-transparent">
@@ -8540,15 +6969,7 @@ function IdeaHubPortal({ currentUser, users, ideas, categories, darkMode, onAddC
           <button
             onClick={() => {
               if (!title.trim()) return;
-              onAddIdea({
-                id: `id-${Date.now()}`,
-                title,
-                desc,
-                category,
-                authorId: currentUser.id,
-                votes: 1,
-                voterIds: [currentUser.id]
-              });
+              onAddIdea({ id: `id-${Date.now()}`, title, desc, category, authorId: currentUser.id, votes: 1 });
               setTitle('');
               setDesc('');
             }}
@@ -8568,11 +6989,7 @@ function IdeaHubPortal({ currentUser, users, ideas, categories, darkMode, onAddC
               <p className="text-xs opacity-75">{idea.desc}</p>
               <div className="text-[10px] opacity-60 mt-1">By {users.find(u => u.id === idea.authorId)?.name}</div>
             </div>
-            <button
-              onClick={() => onVoteIdea(idea.id)}
-              disabled={Array.isArray(idea.voterIds) && idea.voterIds.includes(currentUser.id)}
-              className="px-3 py-2 rounded-2xl bg-[#0D2B5B] text-amber-300 font-black text-xs disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <button onClick={() => onVoteIdea(idea.id)} className="px-3 py-2 rounded-2xl bg-[#0D2B5B] text-amber-300 font-black text-xs">
               ▲ {idea.votes}
             </button>
           </div>
@@ -8723,7 +7140,7 @@ function WifiQuickDropForm({ darkMode, compact = false, showToast }) {
     const checkConnection = async () => {
       try {
         const response = await fetch('/api/file-drop/status');
-        const result = await safeReadJson(response);
+        const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'The office file-drop service is unavailable.');
         if (active) setServerState('online');
       } catch {
@@ -8747,7 +7164,7 @@ function WifiQuickDropForm({ darkMode, compact = false, showToast }) {
         const response = await fetch('/api/file-drop/files', {
           headers: { Authorization: `Bearer ${accessCode}` }
         });
-        const result = await safeReadJson(response);
+        const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'Could not load shared files.');
         if (active) {
           setFiles(result.files || []);
@@ -8773,7 +7190,7 @@ function WifiQuickDropForm({ darkMode, compact = false, showToast }) {
   }, [accessCode, refreshKey]);
 
   const parseResponse = async response => {
-    const result = await safeReadJson(response);
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'The file-drop request failed.');
     return result;
   };
@@ -8842,7 +7259,7 @@ function WifiQuickDropForm({ darkMode, compact = false, showToast }) {
         headers: { Authorization: `Bearer ${accessCode}` }
       });
       if (!response.ok) {
-        const result = await safeReadJson(response);
+        const result = await response.json().catch(() => ({}));
         throw new Error(result.error || 'Could not download this file.');
       }
       const url = URL.createObjectURL(await response.blob());
@@ -9055,7 +7472,7 @@ function BreakTimeGamePortal({ darkMode }) {
     <div className="space-y-5">
       <div className={`p-5 rounded-3xl border ${cardSurface} flex flex-wrap items-center justify-between gap-3`}>
         <div>
-          <h2 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">FLi Arc Break-Time Arcade</h2>
+          <h2 className="text-lg font-black text-[#0D2B5B] dark:text-amber-300">FLi Pinnacle Break-Time Arcade</h2>
           <p className="text-xs opacity-70">5 simple brain-refresh games for your scheduled break.</p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
-import { safeReadJson } from "../../../src/safeJson.js";
+import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Building2,
@@ -113,10 +112,6 @@ export default function App() {
   const [initial] = useState<StoredState>(() => loadInitialState());
   const [categories, setCategories] = useState<Category[]>(initial.categories);
   const [facilities, setFacilities] = useState<Facility[]>(initial.facilities);
-  const [serverDataLoaded, setServerDataLoaded] = useState(false);
-  const [serverDataError, setServerDataError] = useState("");
-  const lastLocalSaveAt = useRef(0);
-  const latestState = useRef<StoredState>({ categories, facilities });
 
   const [activeSection, setActiveSection] = useState<MainSection>("dashboard");
   const [activeCategory, setActiveCategory] = useState<string>(
@@ -147,70 +142,6 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    latestState.current = { categories, facilities };
-  }, [categories, facilities]);
-
-  useEffect(() => {
-    let active = true;
-    const loadSharedState = async () => {
-      try {
-        const response = await fetch("/api/app-data?key=facilitiesState", { credentials: "same-origin" });
-        const payload = await safeReadJson(response);
-        if (!response.ok) throw new Error(payload.error || "Could not load shared Facilities data.");
-        const sharedState = payload.values?.facilitiesState as StoredState | undefined;
-        if (
-          sharedState &&
-          Array.isArray(sharedState.categories) &&
-          sharedState.categories.length > 0 &&
-          Array.isArray(sharedState.facilities)
-        ) {
-          if (active) {
-            setCategories(sharedState.categories);
-            setFacilities(patchSampathStandingOrder(sharedState.facilities));
-            setServerDataError("");
-          }
-        } else if (canEdit) {
-          const serializableFacilities = latestState.current.facilities.map((facility) => ({
-            ...facility,
-            doc: facility.doc.url.startsWith("blob:")
-              ? { name: facility.doc.name, url: "#" }
-              : facility.doc,
-          }));
-          const initializeResponse = await fetch("/api/app-data", {
-            method: "PUT",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              key: "facilitiesState",
-              value: { ...latestState.current, facilities: serializableFacilities },
-              initialize: true,
-            }),
-          });
-          const initializePayload = await initializeResponse.json();
-          if (!initializeResponse.ok) {
-            throw new Error(initializePayload.error || "Could not initialize shared Facilities data.");
-          }
-          if (active) setServerDataError("");
-        } else if (active) {
-          setServerDataError("Shared Facilities data is not initialized. An authorized editor must sign in first.");
-        }
-      } catch (error) {
-        if (active) {
-          const message = error instanceof Error ? error.message : "Could not load shared Facilities data.";
-          setServerDataError(message);
-          setToastMessage(message);
-        }
-      } finally {
-        if (active) setServerDataLoaded(true);
-      }
-    };
-    void loadSharedState();
-    return () => {
-      active = false;
-    };
-  }, [canEdit]);
-
-  useEffect(() => {
     try {
       const serializableFacilities = facilities.map((f) => ({
         ...f,
@@ -229,68 +160,6 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [categories, facilities]);
-
-  useEffect(() => {
-    if (!serverDataLoaded || !canEdit) return;
-    const timer = window.setTimeout(async () => {
-      const serializableFacilities = facilities.map((facility) => ({
-        ...facility,
-        doc: facility.doc.url.startsWith("blob:")
-          ? { name: facility.doc.name, url: "#" }
-          : facility.doc,
-      }));
-      lastLocalSaveAt.current = Date.now();
-      try {
-        const response = await fetch("/api/app-data", {
-          method: "PUT",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            key: "facilitiesState",
-            value: { categories, facilities: serializableFacilities },
-          }),
-        });
-        const payload = await safeReadJson(response);
-        if (!response.ok) throw new Error(payload.error || "Could not save shared Facilities data.");
-        setServerDataError("");
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Could not save shared Facilities data.";
-        setServerDataError(message);
-        setToastMessage(message);
-      }
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [categories, facilities, serverDataLoaded, canEdit]);
-
-  useEffect(() => {
-    if (!serverDataLoaded) return;
-    const refresh = async () => {
-      if (Date.now() - lastLocalSaveAt.current < 1500) return;
-      try {
-        const response = await fetch("/api/app-data?key=facilitiesState", { credentials: "same-origin" });
-        const payload = await safeReadJson(response);
-        if (!response.ok) throw new Error(payload.error || "Could not refresh shared Facilities data.");
-        const sharedState = payload.values?.facilitiesState as StoredState | undefined;
-        if (
-          !sharedState ||
-          !Array.isArray(sharedState.categories) ||
-          !Array.isArray(sharedState.facilities)
-        ) return;
-        const current = latestState.current;
-        if (JSON.stringify(current) !== JSON.stringify(sharedState)) {
-          setCategories(sharedState.categories);
-          setFacilities(patchSampathStandingOrder(sharedState.facilities));
-          setServerDataError("");
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Could not refresh shared Facilities data.";
-        setServerDataError(message);
-        setToastMessage(message);
-      }
-    };
-    const interval = window.setInterval(() => void refresh(), 30_000);
-    return () => window.clearInterval(interval);
-  }, [serverDataLoaded]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -809,14 +678,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#B8D0EC] via-[#C8E0F4] to-[#B6E3D4] text-slate-900 flex">
-      {serverDataError && (
-        <div
-          role="alert"
-          className="no-print fixed top-3 right-3 z-50 max-w-lg rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950 shadow-lg"
-        >
-          Facilities sync: {serverDataError}
-        </div>
-      )}
       {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <div

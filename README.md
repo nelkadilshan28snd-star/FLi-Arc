@@ -9,7 +9,9 @@ Currently, two official plugins are available:
 
 ## Deploying with GitHub and Vercel
 
-Vercel installs dependencies, runs `npm run build`, publishes `dist`, and deploys the Node API functions under `api/`. Authentication and selected shared application data use a persistent Neon Postgres database connected through Vercel Storage; the Vercel functions do not use the local SQLite file because serverless function filesystems are temporary and are not shared between instances.
+Vercel is configured to install dependencies with `npm ci`, run `npm run build`, and publish `dist`. The build also creates the Facilities & Repayment app under the public assets.
+
+The static Vercel deployment serves only the frontend and does not run the SQLite database or authentication API. Use the included Node server (`npm run lan`) for server-backed sign-in, password management, and persisted application data. Review and replace the seeded employee names, contact details, and Facilities & Repayment data before using real employee or financial information.
 
 To publish from this project directory:
 
@@ -19,29 +21,16 @@ To publish from this project directory:
    ```powershell
    git init
    git add .
-   git commit -m "Prepare FLi Arc for deployment"
+   git commit -m "Prepare FLi Pinnacle for deployment"
    git branch -M main
    git remote add origin https://github.com/<YOUR-ACCOUNT>/<YOUR-REPOSITORY>.git
    git push -u origin main
    ```
 
-3. In Vercel, import that GitHub repository. Use this project directory as the Root Directory; `vercel.json` defines the Vite build and output settings.
-4. In the Vercel project, open **Storage**, create or connect a **Neon Postgres** database, and link it to this project. Make sure `POSTGRES_URL`, `DATABASE_URL`, or `POSTGRES_URL_NON_POOLING` is available to the Production and Preview deployments.
-5. Before the first API request, set `INITIAL_ACCOUNT_PASSWORD` in Vercel's private environment settings to a unique password of at least 12 characters. The database initializer refuses to create seeded accounts on Vercel without it. Optionally set `SUPERUSER_INITIAL_PASSWORD` (also at least 12 characters) to create the Super User. Never place either value in source control or a `VITE_` variable. Then deploy or redeploy. No Firebase account is needed. The API creates its tables and initial employee accounts automatically.
-6. Use Node.js 22.13 or newer. Review and replace the seeded employee names, contact details, reporting tree, and Facilities & Repayment data before using real employee or financial information.
-7. To enable instant live updates for data stored by `/api/app-data`, create a Pusher Channels app and add these variables to the Vercel project for every deployment environment:
-   - Server-only: `PUSHER_APP_ID`, `PUSHER_KEY`, `PUSHER_SECRET`, and `PUSHER_CLUSTER`.
-   - Frontend build: `VITE_PUSHER_KEY` (the same value as `PUSHER_KEY`) and `VITE_PUSHER_CLUSTER` (the same value as `PUSHER_CLUSTER`).
-   
-   Never prefix `PUSHER_SECRET` with `VITE_` or expose it in browser code. Redeploy after adding or changing the variables; Vite embeds the public key and cluster during the build.
+3. In Vercel, import that GitHub repository. Use this project directory as the Root Directory; Vercel will read `vercel.json` for the build and output settings. This static deployment does not include the server database or authentication service.
+4. For server-backed use, run the Node service on a trusted host as described below. Use Node.js 22.13 or newer.
 
-   When Pusher is configured, shared app-data updates trigger a refresh; otherwise the app automatically checks shared data every 30 seconds while visible and when the user returns to the tab. Database-backed shared modules include petty cash, month-end, Finance GPS, Quick Access, tasks, bank reconciliations, allocated ledger entries, CollectionPulse, Facilities & Repayments, team hydration totals, ideas, feedback, pledge ratings, and chat messages. Personal notes and read-chat state are stored per account. The server filters tasks, reconciliations, ledger entries, ratings, and direct messages according to the reporting tree; it also enforces Facilities editor permissions and validates the sender of new chat messages. Chat history syncs through app-data polling; live presence, delivery/read receipts, and chat file uploads are not implemented.
-
-All seeded employees initially sign in with their employee ID (or company email) and the `INITIAL_ACCOUNT_PASSWORD` configured for that deployment. Each account is required to choose a new password on first sign-in. New passwords are hashed and stored in Postgres, so they persist across refreshes, browsers, and Vercel function instances. Existing SQLite databases are not automatically copied to Neon; existing accounts in a new Neon database start with the configured initial password.
-
-If the database has not been connected, login returns a clear database-setup error rather than accepting arbitrary credentials or showing a generic success. Never commit database URLs, passwords, or other deployment secrets. The optional Super User account is created when `SUPERUSER_INITIAL_PASSWORD` is configured; see **Super User administration** below.
-
-You can validate the production bundle locally with `npm run build`. The local `npm run lan` service continues to use SQLite and does not need Neon.
+You can validate the production bundle locally with `npm run build`.
 
 ## Office Wi-Fi Speed File Drop
 
@@ -60,18 +49,18 @@ $env:INITIAL_ACCOUNT_PASSWORD = "Choose-a-temporary-password"
 npm run lan
 ```
 
-Changing the environment variable later does not reset existing accounts. Passwords are stored as salted scrypt hashes; sessions use HttpOnly cookies. Existing browser-saved petty-cash (Dinithi only), month-end, Finance GPS, avatar-gender, Quick Access portal, and dashboard preferences are migrated into the server database when a signed-in user first opens the app. Shared workspace modules save through the authenticated app-data API. Database files are excluded from Git. The Vercel Postgres database is separate from local SQLite; transfer any existing local business data through an authorized data-import process before switching users to the hosted deployment.
+Changing the environment variable later does not reset existing accounts. Passwords are stored as salted scrypt hashes; sessions use HttpOnly cookies. Existing browser-saved petty-cash (Dinithi only), month-end, Finance GPS, avatar-gender, and dashboard preferences are migrated into the server database when a signed-in user first opens the app. These records then follow the app between browsers using the same server. Database files are excluded from Git. Other module data that was only held in React memory is not yet persisted by this migration.
 
 ### Super User administration
 
-To create the separate Super User account on Vercel, add a unique `SUPERUSER_INITIAL_PASSWORD` (at least 12 characters) under the project's environment variables, then redeploy. Keep it in Vercel's secret environment settings; do not put it in source control. For the local Node server, set it before starting the server:
+To create the separate Super User account in a new or existing database, set `SUPERUSER_INITIAL_PASSWORD` before starting the Node server for the first time with that account. Use a unique password of 8–128 characters and keep it in your deployment environment or secret manager; do not put it in source control. For example:
 
 ```powershell
 $env:SUPERUSER_INITIAL_PASSWORD = "Choose-a-unique-secret"
 npm run lan
 ```
 
-The account is created only if it does not already exist, and its initial password must be changed at first sign-in before other application features are available. On Vercel, use a unique `SUPERUSER_INITIAL_PASSWORD` of at least 12 characters. Sign in with employee ID `superuser`, then use **Super User Administration** in the sidebar to reset an employee's password. Password resets revoke the employee's active sessions, require a password change at next sign-in, and are recorded in the database audit table. The Super User account is not listed as a staff directory employee. If the account already exists, changing this environment variable does not change its password; change it while signed in through the profile password form.
+The account is created only if it does not already exist, and its initial password must be changed at first sign-in before other application features are available. Sign in with employee ID `superuser`, then use **Super User Administration** in the sidebar to reset an employee's password. Password resets revoke the employee's active sessions, require a password change at next sign-in, and are recorded in the database audit table. The Super User account is not listed as a staff directory employee. If the account already exists, changing this environment variable does not change its password; change it while signed in through the profile password form.
 
 **My Profile & Health → Change Password** lets a signed-in user change their password by confirming the current password. If a password is forgotten, an administrator must reset the account on the server; unauthenticated self-service reset is intentionally not provided.
 
@@ -92,18 +81,18 @@ The directory is implemented in `src/features/staff-directory/` and is available
 
 The supplied staff portraits are bundled under `public/avatars/profiles/` and mapped to profiles by the matching filename (including `thamasha.jpg` for Thamasha Hansi and `danushka.jpg` for Dhanushka Chamod). A user's uploaded profile photo takes precedence; profiles without a supplied portrait use the selected female/male illustration, or a neutral illustration until gender is explicitly selected in **My Profile & Health**. Gender is never inferred from names; selected avatar gender preferences are stored in the server database and cached locally. All images are served locally with no external image service.
 
-The app's sign-in is server-authenticated when served through `npm run lan`. Chat messages and history are saved in the database, and the app refreshes shared messages through its configured realtime notification or polling fallback. There is no live presence, delivery/read receipt, or chat file-upload backend.
+The app's sign-in is server-authenticated when served through `npm run lan`, but the chat module remains client-side: chat messages are held in React state. There is no chat database, WebSocket service, durable conversation history, live presence, delivery/read receipts, or chat file-upload/notification backend. Therefore, directory chat role-gated actions are still UX controls and must not be treated as server-enforced authorization or used for sensitive communications.
 
-Validate the shared data and reporting-tree behavior with separate authenticated accounts before production use:
+Before production use, add server-enforced authorization for remaining modules, migrate their transient React state as required, then persist conversations and messages and provide an authenticated real-time transport. Validate the following with two separate authenticated users when that backend exists:
 
-- Send a direct message and verify the same conversation history after reload on both accounts.
-- Verify managers can see subordinate records, while staff cannot retrieve or overwrite a superior's records.
-- Verify Facilities edits are rejected unless the authenticated account is on the server allowlist.
-- Verify chat sender identity and direct-message visibility are enforced by the server.
+- Send and receive a direct message in real time; verify the same conversation history after reload.
+- Send a message while the recipient is offline, then sign in as that recipient and verify unread delivery.
+- Verify staff cannot assign tasks, HODs can only act within their reporting tree, and Super Users follow the configured history policy.
+- Verify presence, unread counts, leave notices, and privacy behavior from the server rather than trusting browser-supplied roles or employee IDs.
 
 ## Finance Department 1414 GPS
 
-The Finance Department 1414 GPS module is available from the sidebar as **1414 GPS & Strategy Compliance**. It uses the final FY 2026/27 plan from the supplied GPS archive (35 activities, including the LKR 250Mn liquidity-buffer strategy), a monthly Dec–Mar target/actual register, owner details, strategy and employee risk analysis, and Excel/PDF/CSV exports with CSV import. The dashboard widget **Priority-Wise Progress & Activity Status Breakdown** summarizes the same shared GPS data. Employee compliance scores use 50% execution status, 30% Dec–Mar GPS achievement, and 20% verified evidence; GPS managers can verify evidence and add review notes. On the first GPS-manager login after this plan update, the previous shared GPS activities, settings, and manager notes are reset to the final defaults as requested; old actuals are not transferred by matching references. Monthly GPS data and settings continue to use authenticated shared storage and live updates.
+The attached Finance Department 1414 GPS module is available from the sidebar as **1414 GPS & Strategy Compliance**. It includes the executive dashboard, editable activity register, member workplans, and CSV reports/import. The dashboard widget **Priority-Wise Progress & Activity Status Breakdown** summarizes progress and activity statuses by priority; users can hide, show, or reorder it under **Customize**. Existing version 1 dashboard preferences are migrated once to include the new widget. GPS activity data and manager notes are saved in browser local storage (`fli-finance-gps-activities-v1` and `fli-finance-gps-notes-v1`); they are not synchronized across browsers or devices. No database migration or new package installation is required.
 
 ## CollectionPulse Analytics
 
@@ -116,4 +105,3 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the Oxlint configuration
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
-# Arc

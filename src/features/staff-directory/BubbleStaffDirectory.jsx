@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import BubbleCanvas from './BubbleCanvas.jsx';
 import BubbleNode from './BubbleNode.jsx';
 import QuickProfileCard from './QuickProfileCard.jsx';
-import TeamOverviewPanel from './TeamOverviewPanel.jsx';
 import {
   canManageStaffActions,
   getBranch,
@@ -38,8 +37,6 @@ export default function BubbleStaffDirectory({
   tasks = [],
   chatMessages = [],
   readChannels = [],
-  calendarEvents = [],
-  birthdays = [],
   darkMode,
   compact = false,
   allowGroupActions = true,
@@ -176,26 +173,19 @@ export default function BubbleStaffDirectory({
           </div>
         </div>
 
-        {!compact && (
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="relative sm:col-span-2 xl:col-span-1">
-              <span className="sr-only">Search staff</span>
-              <input
-                type="search"
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-                list="bubble-staff-name-suggestions"
-                placeholder="Search name, employee no. or department"
-                className="min-h-10 w-full rounded-xl border border-slate-300 bg-transparent px-3 py-2 text-xs dark:border-slate-700"
-              />
-              <datalist id="bubble-staff-name-suggestions">
-                {users.map(user => (
-                  <option key={user.id} value={user.name}>
-                    {user.empCode || user.employeeNo || ''} - {user.roleTitle || ''}
-                  </option>
-                ))}
-              </datalist>
-            </label>
+        <div className={`mt-4 grid grid-cols-1 gap-2 ${compact ? '' : 'sm:grid-cols-2 xl:grid-cols-4'}`}>
+          <label className={`relative ${compact ? '' : 'sm:col-span-2 xl:col-span-1'}`}>
+            <span className="sr-only">Search staff</span>
+            <input
+              type="search"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              placeholder="Search name, employee no. or department"
+              className="min-h-10 w-full rounded-xl border border-slate-300 bg-transparent px-3 py-2 text-xs dark:border-slate-700"
+            />
+          </label>
+          {!compact && (
+            <>
               <label className="flex items-center gap-2 text-xs font-bold">
                 <span className="shrink-0">Group by</span>
                 <select value={groupBy} onChange={event => setGroupBy(event.target.value)} className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900">
@@ -229,8 +219,9 @@ export default function BubbleStaffDirectory({
                   </button>
                 ))}
               </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300" aria-label="Presence legend">
           {[
@@ -257,48 +248,26 @@ export default function BubbleStaffDirectory({
               </span>
             ))}
           </div>
-          <div className={compact ? 'grid h-[min(75vh,720px)] min-h-[420px] max-h-[720px] grid-cols-1 items-stretch gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'relative'}>
-            <BubbleCanvas
-              employees={staff}
-              groupBy={groupBy}
-              selectedIds={selectedIds}
-              darkMode={darkMode}
-              compact={compact}
-              onSelect={selectEmployee}
-              onToggleSelection={toggleSelection}
-              onOpenChat={id => openChat(staff.find(employee => employee.id === id))}
+          <BubbleCanvas
+            employees={staff}
+            groupBy={groupBy}
+            selectedIds={selectedIds}
+            darkMode={darkMode}
+            compact={compact}
+            onSelect={selectEmployee}
+            onToggleSelection={toggleSelection}
+            onOpenChat={id => openChat(staff.find(employee => employee.id === id))}
+          />
+          {selectedEmployee && profileSelection && (
+            <QuickProfileCard
+              employee={selectedEmployee}
+              canAssign={canAssignSelectedEmployee}
+              style={profileStyle}
+              onClose={() => setProfileSelection(null)}
+              onChat={openChat}
+              onAssignTask={onAssignTask}
             />
-            {compact && selectedEmployee && profileSelection ? (
-              <QuickProfileCard
-                employee={selectedEmployee}
-                canAssign={canAssignSelectedEmployee}
-                style={{ position: 'relative', left: 'auto', top: 'auto', marginTop: '0', width: '100%', maxWidth: 'none', height: '100%', maxHeight: 'none', minHeight: 0 }}
-                onClose={() => setProfileSelection(null)}
-                onChat={openChat}
-                onAssignTask={onAssignTask}
-              />
-            ) : compact ? (
-              <TeamOverviewPanel
-                users={users}
-                birthdays={birthdays}
-                calendarEvents={calendarEvents}
-                onNavigate={onNavigate}
-                onViewMembers={() => onNavigate?.('staff-directory')}
-                style={{ position: 'relative', left: 'auto', top: 'auto', marginTop: '0', width: '100%', maxWidth: 'none', height: '100%', maxHeight: 'none', minHeight: 0 }}
-              />
-            ) : (
-              selectedEmployee && profileSelection && (
-                <QuickProfileCard
-                  employee={selectedEmployee}
-                  canAssign={canAssignSelectedEmployee}
-                  style={profileStyle}
-                  onClose={() => setProfileSelection(null)}
-                  onChat={openChat}
-                  onAssignTask={onAssignTask}
-                />
-              )
-            )}
-          </div>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400">
             <span>Drag bubbles to move • Drag empty space to pan • Scroll to zoom</span>
             <span>• Ctrl/Shift-click to multi-select</span>

@@ -8,7 +8,7 @@ const DEFAULT_AVATARS = {
 
 const PROFILE_AVATARS = {
   rangika: '/avatars/profiles/rangika.jpg',
-  mahasen: '/avatars/profiles/mahasen.jpg',
+  mahasen: '/avatars/profiles/mahasen.png',
   kanishka: '/avatars/profiles/kanishka.jpg',
   hansi: '/avatars/profiles/thamasha.jpg',
   nayomi: '/avatars/profiles/nayomi.jpg',

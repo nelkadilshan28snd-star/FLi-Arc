@@ -10,9 +10,7 @@ import {
   validateMonthEndDates,
   canManageMonthEndItems,
   canManageFacilities1414,
-  canEditFinanceGps,
   sanitizeMonthEndItems,
-  sanitizeQuickLinks,
   validateProfilePhoto,
   canEditProfile,
   createPettyCashPdf,
@@ -26,16 +24,14 @@ import {
   getPettyCashTopUpRequestsFor
 } from './appSecurity.js';
 
-test('petty cash is visible to Dinithi and the Super User', () => {
+test('petty cash is visible only to Dinithi', () => {
   assert.equal(canViewPettyCash({ id: 'dinithi' }), true);
-  assert.equal(canViewPettyCash({ id: 'superuser', isSuperUser: true }), true);
   assert.equal(canViewPettyCash({ id: 'hansi', isAdmin: true }), false);
   assert.throws(() => getPettyCashFor({ id: 'hansi' }), /Forbidden/);
-  assert.equal(getPettyCashFor({ id: 'superuser', isSuperUser: true }).id, PETTY_CASH_JOB.id);
   assert.equal(PETTY_CASH_JOB.balance, PETTY_CASH_FLOAT);
 });
 
-test('Dinithi and the Super User can pass petty-cash expenses within the available float', () => {
+test('only Dinithi can pass petty-cash expenses within the available float', () => {
   const { job } = createInitialPettyCashState();
   const updated = recordPettyCashExpense(
     { id: 'dinithi' },
@@ -54,16 +50,6 @@ test('Dinithi and the Super User can pass petty-cash expenses within the availab
   assert.equal(updated.transactions[0].type, 'expense');
   assert.equal(updated.transactions[0].amount, 2500);
   assert.equal(updated.transactions[0].reference, 'RCPT-25');
-  const superuserUpdate = recordPettyCashExpense(
-    { id: 'superuser', isSuperUser: true },
-    job,
-    {
-      date: '2026-12-01',
-      description: 'Super User entry',
-      amount: 1000
-    }
-  );
-  assert.equal(superuserUpdate.balance, PETTY_CASH_FLOAT - 1000);
   assert.throws(
     () => recordPettyCashExpense({ id: 'mahasen' }, job, {
       date: '2026-12-01',
@@ -93,7 +79,6 @@ test('morning readiness uses assignment identities', () => {
   assert.equal(canViewMorningReadiness({ id: 'dinithi' }), true);
   assert.equal(canViewMorningReadiness({ id: 'shani' }), true);
   assert.equal(canViewMorningReadiness({ id: 'dilshan' }), false);
-  assert.equal(canViewMorningReadiness({ id: 'superuser', isSuperUser: true }), true);
 });
 
 test('widget preferences never retain restricted widgets', () => {
@@ -105,46 +90,17 @@ test('widget preferences never retain restricted widgets', () => {
   assert.equal(prefs.visible.includes('morning-readiness'), false);
 });
 
-test('quick links are normalized and accept only unique HTTP or HTTPS portals', () => {
-  assert.deepEqual(
-    sanitizeQuickLinks([{
-      id: ' operations ',
-      name: ' Operations ',
-      desc: ' Company portal ',
-      url: 'https://operations.snap.lk/',
-      tag: ' Work '
-    }]),
-    [{
-      id: 'operations',
-      name: 'Operations',
-      desc: 'Company portal',
-      url: 'https://operations.snap.lk/',
-      tag: 'Work'
-    }]
-  );
-  assert.throws(() => sanitizeQuickLinks([{
-    id: 'bad',
-    name: 'Unsafe',
-    desc: 'Invalid scheme',
-    url: 'javascript:alert(1)',
-    tag: 'Test'
-  }]), /HTTP or HTTPS/);
-  assert.throws(() => sanitizeQuickLinks([
-    { id: 'same', name: 'One', desc: 'First', url: 'https://one.example', tag: 'Test' },
-    { id: 'same', name: 'Two', desc: 'Second', url: 'https://two.example', tag: 'Test' }
-  ]), /HTTP or HTTPS/);
-});
-
 test('widget visibility and ordering preferences are preserved', () => {
   const prefs = sanitizeWidgetPreferences(
     { id: 'dilshan' },
-    { version: 7, visible: ['calendar'], order: ['calendar', 'greeting', 'calendar'] }
+    { visible: ['calendar'], order: ['calendar', 'greeting', 'calendar'] }
   );
-  assert.equal(prefs.visible.includes('calendar'), true);
-  assert.equal(prefs.visible.includes('staff-directory'), false);
-  assert.equal(prefs.visible.includes('strategy-achievement'), false);
-  assert.equal(prefs.visible.includes('target-risk'), false);
-  assert.equal(prefs.order.includes('staff-directory'), true);
+  assert.deepEqual(prefs.visible, [
+    'calendar',
+    'staff-directory',
+    'finance-gps-summary',
+    'collectionpulse-summary'
+  ]);
   assert.equal(prefs.order[0], 'calendar');
   assert.equal(new Set(prefs.order).size, prefs.order.length);
   const hidden = sanitizeWidgetPreferences(
@@ -160,9 +116,8 @@ test('Office Wi-Fi File Drop is available as a dashboard widget by default', () 
   assert.equal(prefs.order.includes('wifi-drop'), true);
   assert.equal(prefs.visible.includes('staff-directory'), true);
   assert.equal(prefs.order.includes('staff-directory'), true);
-  assert.equal(prefs.visible.includes('strategy-achievement'), true);
-  assert.equal(prefs.order.includes('target-risk'), true);
-  assert.equal(prefs.visible.includes('finance-gps-summary'), false);
+  assert.equal(prefs.visible.includes('finance-gps-summary'), true);
+  assert.equal(prefs.order.includes('finance-gps-summary'), true);
   assert.equal(prefs.visible.includes('collectionpulse-summary'), true);
   assert.equal(prefs.order.includes('collectionpulse-summary'), true);
   const otherUserPrefs = sanitizeWidgetPreferences({ id: 'dilshan' }, JSON.parse(JSON.stringify(prefs)));
@@ -171,24 +126,20 @@ test('Office Wi-Fi File Drop is available as a dashboard widget by default', () 
   assert.equal(otherUserPrefs.visible.includes('morning-readiness'), false);
 });
 
-test('New dashboard widgets migrate into existing dashboards and remain hideable', () => {
+test('Finance GPS summary migrates into existing dashboards and remains hideable', () => {
   const legacy = sanitizeWidgetPreferences(
     { id: 'rangika' },
-    { version: 1, visible: ['calendar', 'staff-directory'], order: ['calendar', 'staff-directory'] }
+    { version: 1, visible: ['calendar'], order: ['calendar'] }
   );
-  assert.equal(legacy.version, 7);
-  assert.equal(legacy.visible.includes('staff-directory'), true);
-  assert.equal(legacy.order.includes('staff-directory'), true);
-  assert.equal(legacy.visible.includes('strategy-achievement'), true);
-  assert.equal(legacy.visible.includes('target-risk'), true);
+  assert.equal(legacy.version, 3);
+  assert.equal(legacy.visible.includes('finance-gps-summary'), true);
   assert.equal(legacy.visible.includes('collectionpulse-summary'), true);
 
   const hidden = sanitizeWidgetPreferences(
     { id: 'rangika' },
     { ...legacy, visible: ['calendar'] }
   );
-  assert.equal(hidden.visible.includes('strategy-achievement'), false);
-  assert.equal(hidden.visible.includes('target-risk'), false);
+  assert.equal(hidden.visible.includes('finance-gps-summary'), false);
   assert.equal(hidden.visible.includes('collectionpulse-summary'), false);
 });
 
@@ -245,16 +196,6 @@ test('FLI 1414 edit access is limited to the five assigned users', () => {
   );
 });
 
-test('Finance 1414 GPS editing is limited to Rangika, Hansi, and Nayomi', () => {
-  for (const id of ['rangika', 'hansi', 'nayomi']) {
-    assert.equal(canEditFinanceGps({ id }), true);
-  }
-  for (const id of ['mahasen', 'kanishka', 'dilshan']) {
-    assert.equal(canEditFinanceGps({ id }), false);
-  }
-  assert.equal(canEditFinanceGps({ id: 'superuser', isSuperUser: true }), true);
-});
-
 test('FLI 1414 summary is excluded from default and saved dashboard widgets', () => {
   const actor = { id: 'dinithi' };
   for (const preferences of [
@@ -275,7 +216,7 @@ test('PDF report contains the private job and recent transactions', () => {
   assert.match(pdf, /%%EOF$/);
 });
 
-test('Mahasen and the Super User can request petty-cash top-ups with authorized reviews', () => {
+test('Mahasen can request a private float top-up and only Dinithi’s superior can approve it', () => {
   const initial = createInitialPettyCashState();
   assert.throws(
     () => createPettyCashTopUpRequest({ id: 'mahasen' }, initial.job, []),
@@ -301,16 +242,6 @@ test('Mahasen and the Super User can request petty-cash top-ups with authorized 
   assert.equal('amount' in request, false);
   assert.equal('balance' in getPettyCashTopUpRequestsFor({ id: 'mahasen' }, [request])[0], false);
   assert.equal(getPettyCashTopUpRequestsFor({ id: 'rangika' }, [request]).length, 0);
-  const superuserRequest = createPettyCashTopUpRequest(
-    { id: 'superuser', isSuperUser: true },
-    spent,
-    [request],
-    '2026-12-01T10:05:00.000Z'
-  );
-  assert.equal(
-    getPettyCashTopUpRequestsFor({ id: 'superuser', isSuperUser: true }, [request, superuserRequest]).length,
-    2
-  );
   assert.throws(
     () => getPettyCashFor({ id: 'mahasen' }, spent),
     /Forbidden/
@@ -329,13 +260,6 @@ test('Mahasen and the Super User can request petty-cash top-ups with authorized 
     () => getPettyCashFor({ id: 'hansi' }, approved.job),
     /Forbidden/
   );
-  const superuserApproved = reviewPettyCashTopUp(
-    { id: 'superuser', isSuperUser: true },
-    spent,
-    superuserRequest,
-    'approved'
-  );
-  assert.equal(superuserApproved.job.balance, PETTY_CASH_FLOAT);
 });
 
 test('top-up rejection requires a reason and sanitized requests do not expose the balance', () => {

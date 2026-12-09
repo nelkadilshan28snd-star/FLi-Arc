@@ -1,19 +1,6 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
-import {
-  DEPARTMENT_GOAL,
-  PRIORITIES,
-  STATUS_OPTIONS,
-} from '../data/defaultGpsData';
+import { PRIORITIES, STATUS_OPTIONS } from '../data/defaultGpsData';
 import { ActivityStatus, GpsActivity } from '../types/gps';
-import {
-  analyzeActivity,
-  calcEmployeeAnalysis,
-  formatFigure,
-  splitOwners,
-} from './compliance';
-import { calculateStrategyComplianceRatings } from './strategyCompliance.js';
+import { calcMemberCompliance, getAllMembers, splitOwners } from './compliance';
 
 function escapeCsvCell(value: unknown): string {
   const str = String(value ?? '');
@@ -36,477 +23,268 @@ function downloadCsv(filename: string, rows: unknown[][]): void {
   URL.revokeObjectURL(url);
 }
 
-function downloadExcelSheet(
-  filename: string,
-  sheets: Array<{ name: string; rows: unknown[][] }>
-): void {
-  const wb = XLSX.utils.book_new();
-  sheets.forEach((s) => {
-    const ws = XLSX.utils.aoa_to_sheet(s.rows);
-    XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
-  });
-  XLSX.writeFile(wb, filename);
-}
-
-function buildMasterRows(activities: GpsActivity[]): unknown[][] {
+export function exportGPSReport(activities: GpsActivity[]): void {
   const header = [
-    'Ref No',
+    'No',
     'Priority',
     'Strategy',
-    'Activity Description',
+    'Activities',
     'Person Responsible',
-    'Owner Detail',
     'Frequency',
     'Date of Completion',
     'Measure / Target (KPI)',
-    'Target',
-    'Unit',
-    'Dec 31 Actual',
-    'Jan Actual',
-    'Feb Actual',
-    'Mar Actual',
-    'Achieved',
-    'Achievement %',
-    'Remaining Gap',
-    'Risk Level',
+    'Report / Evidence',
+    'Evidence Submitted',
+    'Evidence Reference',
     'Status',
-    'Evidence Verified',
+    'Q3 Progress (Oct-Dec)',
+    'Q4 Progress (Jan-Mar)',
   ];
 
-  return [
+  const rows = [
     header,
-    ...activities.map((a) => {
-      const an = analyzeActivity(a);
-      return [
+    ...activities.map((a) => [
+      a.ref,
+      PRIORITIES[a.p].fullTitle,
+      a.strategy,
+      a.activity,
+      a.owner,
+      a.freq,
+      a.due,
+      a.kpi,
+      a.evidence,
+      a.verified ? 'Yes' : 'No',
+      a.evidenceRef || '',
+      a.status,
+      `${a.q3}%`,
+      `${a.q4}%`,
+    ]),
+  ];
+
+  downloadCsv('Finance_Department_1414_GPS_2026-27_Report.csv', rows);
+}
+
+export function exportMemberWorkplanReport(activities: GpsActivity[]): void {
+  const header = [
+    'Member',
+    'Ref',
+    'Priority',
+    'Strategy',
+    'Activity',
+    'Frequency',
+    'Date of Completion',
+    'Measure / Target (KPI)',
+    'Report / Evidence',
+    'Evidence Submitted',
+    'Evidence Reference',
+    'Status (from GPS)',
+    'Q3 %',
+    'Q4 %',
+  ];
+
+  const rows: unknown[][] = [header];
+  getAllMembers(activities).forEach((member) => {
+    activities
+      .filter((a) => splitOwners(a.owner).includes(member))
+      .forEach((a) => {
+        rows.push([
+          member,
+          a.ref,
+          PRIORITIES[a.p].fullTitle,
+          a.strategy,
+          a.activity,
+          a.freq,
+          a.due,
+          a.kpi,
+          a.evidence,
+          a.verified ? 'Yes' : 'No',
+          a.evidenceRef || '',
+          a.status,
+          `${a.q3}%`,
+          `${a.q4}%`,
+        ]);
+      });
+  });
+
+  downloadCsv('Finance_Member_Workplan_2026-27.csv', rows);
+}
+
+export function exportSingleMemberCSV(
+  activities: GpsActivity[],
+  member: string
+): void {
+  const header = [
+    'Member',
+    'Ref',
+    'Priority',
+    'Strategy',
+    'Activity',
+    'Frequency',
+    'Date of Completion',
+    'KPI',
+    'Report / Evidence',
+    'Evidence Submitted',
+    'Evidence Reference',
+    'Status',
+    'Q3 %',
+    'Q4 %',
+  ];
+
+  const rows: unknown[][] = [header];
+  activities
+    .filter((a) => splitOwners(a.owner).includes(member))
+    .forEach((a) => {
+      rows.push([
+        member,
         a.ref,
         PRIORITIES[a.p].fullTitle,
         a.strategy,
         a.activity,
-        a.owner,
-        a.ownerDetail ?? '',
         a.freq,
         a.due,
         a.kpi,
-        a.target,
-        a.unit,
-        a.dec ?? '',
-        a.jan ?? '',
-        a.feb ?? '',
-        a.mar ?? '',
-        an.achieved,
-        `${an.achievementPct}%`,
-        an.remaining,
-        an.riskLevel,
+        a.evidence,
+        a.verified ? 'Yes' : 'No',
+        a.evidenceRef || '',
         a.status,
-        a.verified === true ? 'Yes' : 'No',
-      ];
-    }),
-  ];
-}
+        `${a.q3}%`,
+        `${a.q4}%`,
+      ]);
+    });
 
-export function exportGPSReportCSV(activities: GpsActivity[]): void {
   downloadCsv(
-    'Finance_Department_1414_GPS_2026-27_Master.csv',
-    buildMasterRows(activities)
+    `Workplan_${member.replace(/\s+/g, '_')}_2026-27.csv`,
+    rows
   );
 }
 
-export function exportGPSReportExcel(activities: GpsActivity[]): void {
-  downloadExcelSheet('Finance_Department_1414_GPS_2026-27_Master.xlsx', [
-    { name: 'Finance 1414 GPS', rows: buildMasterRows(activities) },
-  ]);
-}
-
-function buildDeptComplianceRows(
+export function exportComplianceSummaryReport(
   activities: GpsActivity[],
-  customEmployees: string[],
   managerNotes: Record<string, string>
-): unknown[][] {
-  const list = calcEmployeeAnalysis(activities, customEmployees);
-  const ratings = calculateStrategyComplianceRatings(
-    activities,
-    list.map((employee) => employee.member),
-    (activity) => analyzeActivity(activity).clampedPct
-  );
-  const ratingsByMember = new Map(
-    ratings.map((rating) => [rating.member, rating])
-  );
+): void {
   const header = [
-    'Employee',
-    'Assigned Activities',
+    'Member',
+    'Total Activities',
     'Daily',
     'Weekly',
     'Monthly',
     'One-off / LRA',
-    'Achieved Count',
-    'Target Achievement %',
-    'Remaining Gap %',
-    'Risk Level',
-    'Evidence Verified %',
-    'Compliance Score',
-    'Strategy Rating',
-    'Manager Review Note',
+    'Completed',
+    'Avg Q3-Q4 Progress %',
+    'Evidence Submission %',
+    'Compliance Score %',
+    'Strategy Rating Grade',
+    'Rating Status',
+    'Manager Review Notes',
   ];
-  return [
+
+  const rows = [
     header,
-    ...list.map((employee) => {
-      const rating = ratingsByMember.get(employee.member);
+    ...getAllMembers(activities).map((member) => {
+      const c = calcMemberCompliance(activities, member);
       return [
-        employee.member,
-        employee.total,
-        employee.daily,
-        employee.weekly,
-        employee.monthly,
-        employee.oneoff,
-        employee.achievedCount,
-        `${employee.avgAchievementPct}%`,
-        `${employee.riskPct}%`,
-        employee.riskLevel,
-        `${rating?.evidenceRate ?? 0}%`,
-        `${rating?.score ?? 0}%`,
-        rating ? `${rating.grade} — ${rating.label}` : 'C — Action Required',
-        managerNotes[employee.member] ?? '',
+        c.member,
+        c.total,
+        c.daily,
+        c.weekly,
+        c.monthly,
+        c.oneoff,
+        c.completed,
+        `${c.avgProg}%`,
+        `${c.evRate}%`,
+        `${c.score}%`,
+        c.grade,
+        c.label,
+        managerNotes[member] || '',
       ];
     }),
   ];
-}
 
-export function exportDeptComplianceExcel(
-  activities: GpsActivity[],
-  customEmployees: string[],
-  managerNotes: Record<string, string> = {}
-): void {
-  const rows = buildDeptComplianceRows(activities, customEmployees, managerNotes);
-  downloadExcelSheet('Finance_Dept_Strategy_Compliance_Summary_2026-27.xlsx', [
-    { name: 'Dept Compliance Summary', rows },
-  ]);
-}
-
-export function exportDeptComplianceCSV(
-  activities: GpsActivity[],
-  customEmployees: string[],
-  managerNotes: Record<string, string> = {}
-): void {
   downloadCsv(
-    'Finance_Dept_Strategy_Compliance_Summary_2026-27.csv',
-    buildDeptComplianceRows(activities, customEmployees, managerNotes)
+    'Finance_Strategy_Compliance_Rating_Summary_2026-27.csv',
+    rows
   );
 }
 
-export function exportMemberExcel(
-  activities: GpsActivity[],
-  member: string,
-  customEmployees: string[]
-): void {
-  if (member === 'ALL') {
-    const allEmp = calcEmployeeAnalysis(activities, customEmployees);
-    const sheets = [
-      {
-        name: 'All Members Summary',
-        rows: [
-          [
-            'Employee',
-            'Total Tasks',
-            'Achieved',
-            'Avg Achievement %',
-            'Target Gap %',
-            'Risk Level',
-          ],
-          ...allEmp.map((e) => [
-            e.member,
-            e.total,
-            e.achievedCount,
-            `${e.avgAchievementPct}%`,
-            `${e.riskPct}%`,
-            e.riskLevel,
-          ]),
-        ],
-      },
-      ...allEmp.map((e) => ({
-        name: e.member,
-        rows: buildMasterRows(e.rows),
-      })),
-    ];
-    downloadExcelSheet('Finance_1414_GPS_All_Members_2026-27.xlsx', sheets);
-    return;
+export function parseCsvRows(csvText: string): string[][] {
+  const cleanText = csvText.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+    const next = cleanText[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(current.trim());
+        current = '';
+      } else if (ch === '\r' && next === '\n') {
+        row.push(current.trim());
+        if (row.some((c) => c !== '')) rows.push(row);
+        row = [];
+        current = '';
+        i++;
+      } else if (ch === '\n' || ch === '\r') {
+        row.push(current.trim());
+        if (row.some((c) => c !== '')) rows.push(row);
+        row = [];
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
   }
 
-  const mine = activities.filter((a) => splitOwners(a.owner).includes(member));
-  downloadExcelSheet(
-    `Finance_1414_GPS_${member.replace(/\s+/g, '_')}_2026-27.xlsx`,
-    [{ name: member, rows: buildMasterRows(mine) }]
+  row.push(current.trim());
+  if (row.some((c) => c !== '')) rows.push(row);
+
+  return rows;
+}
+
+function clampPct(raw: string, fallback: number): number {
+  const parsed = parseInt(raw.replace('%', '').trim(), 10);
+  if (Number.isNaN(parsed)) return fallback;
+  return Math.max(0, Math.min(100, parsed));
+}
+
+function normalizeStatus(raw: string, fallback: ActivityStatus): ActivityStatus {
+  const found = STATUS_OPTIONS.find(
+    (s) => s.toLowerCase() === raw.trim().toLowerCase()
   );
-}
-
-export function exportMemberPDF(
-  activities: GpsActivity[],
-  member: string,
-  customEmployees: string[]
-): void {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-  const pageWidth = doc.internal.pageSize.getWidth();
-
-  const targets =
-    member === 'ALL'
-      ? calcEmployeeAnalysis(activities, customEmployees)
-      : calcEmployeeAnalysis(activities, customEmployees).filter(
-          (e) => e.member === member
-        );
-
-  targets.forEach((emp, idx) => {
-    if (idx > 0) doc.addPage();
-
-    // Corporate Header Banner
-    doc.setFillColor(15, 41, 66);
-    doc.rect(0, 0, pageWidth, 72, 'F');
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(15);
-    doc.text(
-      `Finance Department 1414 GPS — Member Performance Report`,
-      36,
-      28
-    );
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    doc.text(
-      `${DEPARTMENT_GOAL.period}  |  Target Date: ${DEPARTMENT_GOAL.targetDate}`,
-      36,
-      46
-    );
-    doc.setFontSize(8.5);
-    doc.setTextColor(203, 213, 225);
-    doc.text(DEPARTMENT_GOAL.title, 36, 60, { maxWidth: pageWidth - 72 });
-
-    // Employee Summary Strip
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(36, 86, pageWidth - 72, 48, 4, 4, 'FD');
-
-    doc.setTextColor(15, 23, 42);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.text(emp.member, 50, 108);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
-    doc.text(
-      `Assigned Tasks: ${emp.total}  (${emp.daily} Daily · ${emp.weekly} Weekly · ${emp.monthly} Monthly · ${emp.oneoff} One-off/LRA)`,
-      50,
-      124
-    );
-
-    // Right KPI metrics inside strip
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.setTextColor(30, 58, 138);
-    doc.text(
-      `Target Achieved: ${emp.avgAchievementPct}%`,
-      pageWidth - 320,
-      108
-    );
-    doc.setTextColor(180, 83, 9);
-    doc.text(`Target Gap: ${emp.riskPct}%`, pageWidth - 180, 108);
-
-    doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(
-      `Achieved Count: ${emp.achievedCount}/${emp.total}   |   Risk Rating: ${emp.riskLevel}`,
-      pageWidth - 320,
-      124
-    );
-
-    // Table of Member Activities
-    const tableBody = emp.rows.map((a) => {
-      const an = analyzeActivity(a);
-      return [
-        a.ref,
-        `${a.p}\n${a.strategy}`,
-        a.activity,
-        `${a.freq}\n${a.due}`,
-        formatFigure(a.target, a.unit),
-        a.dec !== null ? String(a.dec) : '—',
-        a.jan !== null ? String(a.jan) : '—',
-        a.feb !== null ? String(a.feb) : '—',
-        a.mar !== null ? String(a.mar) : '—',
-        `${formatFigure(an.achieved, a.unit)} (${an.achievementPct}%)`,
-        an.riskLevel,
-        a.status,
-      ];
-    });
-
-    autoTable(doc, {
-      startY: 148,
-      margin: { left: 36, right: 36 },
-      head: [
-        [
-          'Ref',
-          'Priority & Strategy',
-          'Activity',
-          'Freq / Due',
-          'Target',
-          'Dec 31',
-          'Jan',
-          'Feb',
-          'Mar',
-          'Achieved',
-          'Risk',
-          'Status',
-        ],
-      ],
-      body:
-        tableBody.length > 0
-          ? tableBody
-          : [
-              [
-                '—',
-                '—',
-                'No activities assigned yet.',
-                '—',
-                '—',
-                '—',
-                '—',
-                '—',
-                '—',
-                '0%',
-                '—',
-                '—',
-              ],
-            ],
-      styles: {
-        fontSize: 7.5,
-        cellPadding: 4,
-        valign: 'top',
-        textColor: [30, 41, 59],
-      },
-      headStyles: {
-        fillColor: [15, 41, 66],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 7.5,
-      },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
-      },
-      columnStyles: {
-        0: { cellWidth: 34, fontStyle: 'bold' },
-        1: { cellWidth: 115 },
-        2: { cellWidth: 165 },
-        3: { cellWidth: 55 },
-        4: { cellWidth: 52, halign: 'right' },
-        5: { cellWidth: 36, halign: 'right' },
-        6: { cellWidth: 36, halign: 'right' },
-        7: { cellWidth: 36, halign: 'right' },
-        8: { cellWidth: 36, halign: 'right' },
-        9: { cellWidth: 68, halign: 'right', fontStyle: 'bold' },
-        10: { cellWidth: 60 },
-        11: { cellWidth: 54 },
-      },
-    });
-  });
-
-  const fileLabel =
-    member === 'ALL' ? 'All_Members' : member.replace(/\s+/g, '_');
-  doc.save(`Finance_1414_GPS_${fileLabel}_Report_2026-27.pdf`);
-}
-
-function parseNullableNumber(raw: unknown): number | null {
-  if (raw === undefined || raw === null) return null;
-  const s = String(raw).trim();
-  if (s === '' || s === '—' || s === '-') return null;
-  const n = Number(s.replace(/,/g, '').replace(/%/g, ''));
-  return Number.isNaN(n) ? null : Math.max(0, n);
-}
-
-function parseNullableBoolean(raw: unknown): boolean | null {
-  const value = String(raw ?? '').trim().toLowerCase();
-  if (['true', 'yes', 'y', '1', 'verified'].includes(value)) return true;
-  if (['false', 'no', 'n', '0', 'unverified'].includes(value)) return false;
-  return null;
-}
-
-function normalizeStatus(
-  raw: unknown,
-  fallback: ActivityStatus
-): ActivityStatus {
-  const s = String(raw ?? '').trim().toLowerCase();
-  const found = STATUS_OPTIONS.find((opt) => opt.toLowerCase() === s);
   return found ?? fallback;
 }
 
-export interface ImportResult {
+export interface CsvImportResult {
   updatedActivities: GpsActivity[];
   updatedCount: number;
   skippedCount: number;
 }
 
-export function parseCsvRows(csvText: string): string[][] {
-  const text = csvText.replace(/^\uFEFF/, '');
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let inQuotes = false;
-
-  for (let index = 0; index < text.length; index++) {
-    const character = text[index];
-    if (inQuotes) {
-      if (character === '"' && text[index + 1] === '"') {
-        cell += '"';
-        index++;
-      } else if (character === '"') {
-        inQuotes = false;
-      } else {
-        cell += character;
-      }
-    } else if (character === '"' && cell.length === 0) {
-      inQuotes = true;
-    } else if (character === ',') {
-      row.push(cell);
-      cell = '';
-    } else if (character === '\n' || character === '\r') {
-      row.push(cell);
-      if (row.some((value) => value.length > 0)) rows.push(row);
-      row = [];
-      cell = '';
-      if (character === '\r' && text[index + 1] === '\n') index++;
-    } else {
-      cell += character;
-    }
-  }
-
-  if (inQuotes) throw new Error('CSV contains an unterminated quoted field.');
-  row.push(cell);
-  if (row.some((value) => value.length > 0)) rows.push(row);
-  return rows;
-}
-
-export async function importGPSCSVFile(
-  file: File,
+export function importGPSCSVText(
+  csvText: string,
   currentActivities: GpsActivity[]
-): Promise<ImportResult> {
-  const rows = parseCsvRows(await file.text());
+): CsvImportResult {
+  const rows = parseCsvRows(csvText);
   if (rows.length < 2) {
     return { updatedActivities: currentActivities, updatedCount: 0, skippedCount: 0 };
   }
 
-  const header = rows[0].map((h) => String(h ?? '').trim().toLowerCase());
-  const colIdx = {
-    ref: header.findIndex((h) => h === 'ref no' || h === 'ref' || h === 'no'),
-    target: header.findIndex((h) => h === 'target'),
-    dec: header.findIndex((h) => h.startsWith('dec')),
-    jan: header.findIndex((h) => h.startsWith('jan')),
-    feb: header.findIndex((h) => h.startsWith('feb')),
-    mar: header.findIndex((h) => h.startsWith('mar')),
-    status: header.findIndex((h) => h === 'status' || h.includes('status')),
-    verified: header.findIndex(
-      (h) => h === 'evidence verified' || h === 'verified'
-    ),
-  };
-
-  if (colIdx.ref === -1) colIdx.ref = 0;
+  const header = rows[0].map((h) => h.toLowerCase());
+  const hasEvidenceRefCol = header.some((h) => h.includes('reference'));
 
   const nextActivities = currentActivities.map((a) => ({ ...a }));
   let updatedCount = 0;
@@ -514,42 +292,32 @@ export async function importGPSCSVFile(
 
   for (let i = 1; i < rows.length; i++) {
     const cols = rows[i];
-    if (!cols || cols.length === 0) continue;
-
-    const ref = String(cols[colIdx.ref] ?? '').trim();
-    if (!ref) {
+    if (cols.length < 12) {
       skippedCount++;
       continue;
     }
 
-    const targetItem = nextActivities.find((a) => a.ref === ref);
-    if (!targetItem) {
+    const ref = cols[0];
+    const target = nextActivities.find((a) => a.ref === ref);
+    if (!target) {
       skippedCount++;
       continue;
     }
 
-    if (colIdx.target !== -1) {
-      const tVal = parseNullableNumber(cols[colIdx.target]);
-      if (tVal !== null) targetItem.target = tVal;
-    }
-    if (colIdx.dec !== -1) {
-      targetItem.dec = parseNullableNumber(cols[colIdx.dec]);
-    }
-    if (colIdx.jan !== -1) {
-      targetItem.jan = parseNullableNumber(cols[colIdx.jan]);
-    }
-    if (colIdx.feb !== -1) {
-      targetItem.feb = parseNullableNumber(cols[colIdx.feb]);
-    }
-    if (colIdx.mar !== -1) {
-      targetItem.mar = parseNullableNumber(cols[colIdx.mar]);
-    }
-    if (colIdx.status !== -1) {
-      targetItem.status = normalizeStatus(cols[colIdx.status], targetItem.status);
-    }
-    if (colIdx.verified !== -1) {
-      const verified = parseNullableBoolean(cols[colIdx.verified]);
-      if (verified !== null) targetItem.verified = verified;
+    if (hasEvidenceRefCol && cols.length >= 14) {
+      target.verified = cols[9].toLowerCase() === 'yes';
+      target.evidenceRef = cols[10] ?? target.evidenceRef;
+      target.status = normalizeStatus(cols[11], target.status);
+      target.q3 = clampPct(cols[12], target.q3);
+      target.q4 = clampPct(cols[13], target.q4);
+    } else if (cols.length >= 13) {
+      target.verified = cols[9].toLowerCase() === 'yes';
+      target.status = normalizeStatus(cols[10], target.status);
+      target.q3 = clampPct(cols[11], target.q3);
+      target.q4 = clampPct(cols[12], target.q4);
+    } else {
+      skippedCount++;
+      continue;
     }
 
     updatedCount++;

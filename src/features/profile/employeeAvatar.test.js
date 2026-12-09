@@ -12,7 +12,7 @@ test('default avatars follow explicitly selected gender without inferring from n
 test('bundled portraits are assigned to their matching employee profiles', () => {
   const expected = {
     rangika: '/avatars/profiles/rangika.jpg',
-    mahasen: '/avatars/profiles/mahasen.jpg',
+    mahasen: '/avatars/profiles/mahasen.png',
     kanishka: '/avatars/profiles/kanishka.jpg',
     hansi: '/avatars/profiles/thamasha.jpg',
     nayomi: '/avatars/profiles/nayomi.jpg',

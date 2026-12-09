@@ -66,25 +66,7 @@ function drawBubble(context, node, employee, selected, focused, imageCache, now)
   context.lineWidth = selected || focused ? 4 : 3;
   context.strokeStyle = selected || focused
     ? '#fbbf24'
-    : (BRAIN_COLORS[employee.brainColor] || '#54718c');
-  context.stroke();
-
-  const statusX = x + radius * 0.68;
-  const statusY = y + radius * 0.68;
-  context.beginPath();
-  context.arc(statusX, statusY, 8, 0, Math.PI * 2);
-  context.fillStyle = '#ffffff';
-  context.fill();
-  context.beginPath();
-  context.arc(statusX, statusY, 6, 0, Math.PI * 2);
-  context.fillStyle = PRESENCE_COLORS[employee.presence] || PRESENCE_COLORS.offline;
-  context.fill();
-  context.beginPath();
-  context.moveTo(statusX - 2.5, statusY);
-  context.lineTo(statusX - 0.5, statusY + 2);
-  context.lineTo(statusX + 3, statusY - 2.5);
-  context.lineWidth = 1.5;
-  context.strokeStyle = '#ffffff';
+    : PRESENCE_COLORS[employee.presence] || PRESENCE_COLORS.offline;
   context.stroke();
 
   if (employee.unreadCount > 0) {
@@ -311,7 +293,7 @@ export default function BubbleCanvas({
   return (
     <div
       ref={wrapperRef}
-      className={`staff-bubble-canvas relative ${compact ? 'h-full min-h-0' : 'h-[34rem]'} overflow-hidden rounded-3xl border ${
+      className={`staff-bubble-canvas relative ${compact ? 'h-80' : 'h-[34rem]'} overflow-hidden rounded-3xl border ${
         darkMode ? 'border-slate-700 bg-[#0B1528]' : 'border-slate-200 bg-[#F8FAFC]'
       }`}
     >
