@@ -62,7 +62,15 @@ npm run lan
 
 The account is created only if it does not already exist, and its initial password must be changed at first sign-in before other application features are available. Sign in with employee ID `superuser`, then use **Super User Administration** in the sidebar to reset an employee's password. Password resets revoke the employee's active sessions, require a password change at next sign-in, and are recorded in the database audit table. The Super User account is not listed as a staff directory employee. If the account already exists, changing this environment variable does not change its password; change it while signed in through the profile password form.
 
-**My Profile & Health → Change Password** lets a signed-in user change their password by confirming the current password. If a password is forgotten, an administrator must reset the account on the server; unauthenticated self-service reset is intentionally not provided.
+**My Profile & Health → Change Password** lets a signed-in user change their password by confirming the current password. The sign-in screen also supports email recovery codes: codes expire after 10 minutes, can be used once, and are limited to five attempts. Recovery is available only through the Node server (`npm run lan`); the static Vercel deployment does not provide the authentication or database API. To enable delivery, configure a Resend API key and a verified sender address before starting the server:
+
+```powershell
+$env:RESEND_API_KEY = "re_your_resend_api_key"
+$env:EMAIL_FROM = "FLi Pinnacle <noreply@your-verified-domain.example>"
+npm run lan
+```
+
+Recovery messages are sent only to the account's registered email address. Until these mail settings are configured, recovery requests remain enumeration-safe but no email is delivered; administrators can still reset passwords through Super User Administration.
 
 If needed, choose a different port in PowerShell before starting:
 

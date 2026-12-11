@@ -10,6 +10,18 @@ import {
   sanitizeWidgetPreferences,
   validateMonthEndTransition
 } from '../src/appSecurity.js';
+import {
+  createPasswordRecoveryCode,
+  PASSWORD_RECOVERY_ACCOUNT_LIMIT,
+  PASSWORD_RECOVERY_CODE_TTL_MS,
+  PASSWORD_RECOVERY_INVALID_MESSAGE,
+  PASSWORD_RECOVERY_IP_LIMIT,
+  PASSWORD_RECOVERY_MAX_ATTEMPTS,
+  PASSWORD_RECOVERY_MESSAGE,
+  PASSWORD_RECOVERY_RATE_WINDOW_MS,
+  PASSWORD_RECOVERY_RESEND_DELAY_MS,
+  sendPasswordRecoveryCode
+} from './password-recovery.mjs';
 
 const SESSION_COOKIE = 'fli_session';
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -43,7 +55,7 @@ const ACCOUNTS = [
   { id: 'dinithi', empCode: 'FLI-FIN-009', email: 'dinithip@fli.lk' },
   { id: 'charuka', empCode: 'FLI-FIN-010', email: 'charukaw@fli.lk' },
   { id: 'gayodya', empCode: 'FLI-FIN-011', email: 'gayodhyaa@fli.lk' },
-  { id: 'nelka', empCode: 'FLI-FIN-012', email: 'dilshann@fli.lk' },
+  { id: 'nelka', empCode: 'FLI-FIN-012', email: 'Nelkadilshan28snd@gmail.com' },
   { id: 'dhanushka', empCode: 'FLI-FIN-013', email: 'dhanushkac@fli.lk' }
 ];
 
@@ -219,6 +231,8 @@ function validateMonthEndWrite(database, userId, items, initialize) {
 
 export async function createAppDatabase(options = {}) {
   const databasePath = path.resolve(options.databasePath || path.join(process.cwd(), 'data', 'pinnacle.sqlite'));
+  const deliverPasswordRecoveryCode = options.sendPasswordRecoveryCode || sendPasswordRecoveryCode;
+  const recoveryNow = options.now || Date.now;
   await mkdir(path.dirname(databasePath), { recursive: true });
   const database = new DatabaseSync(databasePath);
   database.exec(`
@@ -241,6 +255,21 @@ export async function createAppDatabase(options = {}) {
       expires_at INTEGER NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS password_recovery_codes (
+      user_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+      code_salt TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_sent_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS password_recovery_rate_limits (
+      limit_key TEXT PRIMARY KEY,
+      window_started_at INTEGER NOT NULL,
+      request_count INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS password_recovery_rate_limits_window_idx
+      ON password_recovery_rate_limits (window_started_at);
     CREATE TABLE IF NOT EXISTS password_reset_audit (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       actor_id TEXT NOT NULL REFERENCES accounts(id),
@@ -282,6 +311,10 @@ export async function createAppDatabase(options = {}) {
       now
     );
   }
+  database.prepare(`
+    UPDATE accounts SET email = ?
+    WHERE id = 'nelka' AND lower(email) = lower(?)
+  `).run('Nelkadilshan28snd@gmail.com', 'dilshann@fli.lk');
   const superuserInitialPassword = options.superuserInitialPassword || process.env.SUPERUSER_INITIAL_PASSWORD;
   if (superuserInitialPassword) {
     const passwordLength = Array.from(superuserInitialPassword).length;
@@ -332,6 +365,8 @@ export async function createAppDatabase(options = {}) {
         '/api/auth/login',
         '/api/auth/session',
         '/api/auth/password',
+        '/api/auth/recovery/request',
+        '/api/auth/recovery/confirm',
         '/api/auth/logout'
       ]);
       if (
@@ -339,6 +374,191 @@ export async function createAppDatabase(options = {}) {
         !passwordChangeAllowedRoutes.has(requestUrl.pathname)
       ) {
         jsonResponse(response, 403, { error: 'Change your password before using this application feature.' });
+        return true;
+      }
+
+      if (requestUrl.pathname === '/api/auth/recovery/request') {
+        if (request.method !== 'POST') {
+          jsonResponse(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+          return true;
+        }
+        const body = await readJsonBody(request);
+        const identifier = typeof body.identifier === 'string'
+          ? body.identifier.trim().toLowerCase().slice(0, 200)
+          : '';
+        const account = identifier
+          ? database.prepare(`
+            SELECT id, email FROM accounts
+            WHERE lower(id) = ? OR lower(emp_code) = ? OR lower(email) = ?
+          `).get(identifier, identifier, identifier)
+          : null;
+        const address = request.socket?.remoteAddress || 'unknown';
+        const accountKey = createHash('sha256')
+          .update(`password-recovery:account:${account?.id || identifier || 'missing'}`)
+          .digest('hex');
+        const addressKey = createHash('sha256')
+          .update(`password-recovery:address:${address}`)
+          .digest('hex');
+        const requestTime = recoveryNow();
+        const rateWindowStart = requestTime - PASSWORD_RECOVERY_RATE_WINDOW_MS;
+        const rateLimits = database.prepare(`
+          INSERT INTO password_recovery_rate_limits (limit_key, window_started_at, request_count)
+          VALUES (?, ?, 1), (?, ?, 1)
+          ON CONFLICT (limit_key) DO UPDATE SET
+            request_count = CASE
+              WHEN password_recovery_rate_limits.window_started_at <= ? THEN 1
+              ELSE password_recovery_rate_limits.request_count + 1
+            END,
+            window_started_at = CASE
+              WHEN password_recovery_rate_limits.window_started_at <= ?
+              THEN excluded.window_started_at
+              ELSE password_recovery_rate_limits.window_started_at
+            END
+          RETURNING limit_key, request_count
+        `).all(
+          accountKey,
+          requestTime,
+          addressKey,
+          requestTime,
+          rateWindowStart,
+          rateWindowStart
+        );
+        database.prepare(`
+          DELETE FROM password_recovery_rate_limits
+          WHERE window_started_at <= ? AND limit_key NOT IN (?, ?)
+        `).run(requestTime - 24 * 60 * 60 * 1000, accountKey, addressKey);
+        const accountCount = rateLimits.find(limit => limit.limit_key === accountKey)?.request_count || 0;
+        const addressCount = rateLimits.find(limit => limit.limit_key === addressKey)?.request_count || 0;
+        const rateLimited = accountCount > PASSWORD_RECOVERY_ACCOUNT_LIMIT ||
+          addressCount > PASSWORD_RECOVERY_IP_LIMIT;
+
+        if (account?.email && !rateLimited) {
+          const code = createPasswordRecoveryCode();
+          const credential = hashPassword(code);
+          const storedCode = database.prepare(`
+            INSERT INTO password_recovery_codes
+              (user_id, code_salt, code_hash, expires_at, attempts, last_sent_at)
+            VALUES (?, ?, ?, ?, 0, ?)
+            ON CONFLICT (user_id) DO UPDATE SET
+              code_salt = excluded.code_salt,
+              code_hash = excluded.code_hash,
+              expires_at = excluded.expires_at,
+              attempts = 0,
+              last_sent_at = excluded.last_sent_at
+            WHERE password_recovery_codes.last_sent_at <= ?
+            RETURNING user_id
+          `).get(
+            account.id,
+            credential.salt,
+            credential.hash,
+            requestTime + PASSWORD_RECOVERY_CODE_TTL_MS,
+            requestTime,
+            requestTime - PASSWORD_RECOVERY_RESEND_DELAY_MS
+          );
+          if (storedCode) {
+            try {
+              await deliverPasswordRecoveryCode({ to: account.email, code });
+            } catch (error) {
+              console.error('Password recovery email delivery failed:', error);
+              database.prepare(`
+                DELETE FROM password_recovery_codes
+                WHERE user_id = ? AND code_hash = ?
+              `).run(account.id, credential.hash);
+            }
+          }
+        }
+        jsonResponse(response, 200, { message: PASSWORD_RECOVERY_MESSAGE });
+        return true;
+      }
+
+      if (requestUrl.pathname === '/api/auth/recovery/confirm') {
+        if (request.method !== 'POST') {
+          jsonResponse(response, 405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+          return true;
+        }
+        const body = await readJsonBody(request);
+        const identifier = typeof body.identifier === 'string'
+          ? body.identifier.trim().toLowerCase().slice(0, 200)
+          : '';
+        const code = typeof body.code === 'string' ? body.code : '';
+        const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+        const passwordLength = Array.from(newPassword).length;
+        if (passwordLength < PASSWORD_MIN_LENGTH || passwordLength > 128) {
+          jsonResponse(response, 400, { error: 'Choose a password between 8 and 128 characters.' });
+          return true;
+        }
+        const account = identifier
+          ? database.prepare(`
+            SELECT id FROM accounts
+            WHERE lower(id) = ? OR lower(emp_code) = ? OR lower(email) = ?
+          `).get(identifier, identifier, identifier)
+          : null;
+        if (!account) {
+          jsonResponse(response, 400, { error: PASSWORD_RECOVERY_INVALID_MESSAGE });
+          return true;
+        }
+
+        database.exec('BEGIN IMMEDIATE');
+        try {
+          const recovery = database.prepare(`
+            SELECT code_salt, code_hash, expires_at, attempts
+            FROM password_recovery_codes WHERE user_id = ?
+          `).get(account.id);
+          const requestTime = recoveryNow();
+          if (
+            !recovery ||
+            recovery.expires_at <= requestTime ||
+            recovery.attempts >= PASSWORD_RECOVERY_MAX_ATTEMPTS
+          ) {
+            if (recovery) {
+              database.prepare('DELETE FROM password_recovery_codes WHERE user_id = ?').run(account.id);
+            }
+            database.exec('COMMIT');
+            jsonResponse(response, 400, { error: PASSWORD_RECOVERY_INVALID_MESSAGE });
+            return true;
+          }
+          const matches = /^\d{8}$/.test(code) &&
+            passwordMatches(code, recovery.code_salt, recovery.code_hash);
+          if (!matches) {
+            const attempts = recovery.attempts + 1;
+            if (attempts >= PASSWORD_RECOVERY_MAX_ATTEMPTS) {
+              database.prepare('DELETE FROM password_recovery_codes WHERE user_id = ?').run(account.id);
+            } else {
+              database.prepare(`
+                UPDATE password_recovery_codes SET attempts = ? WHERE user_id = ?
+              `).run(attempts, account.id);
+            }
+            database.exec('COMMIT');
+            jsonResponse(response, 400, { error: PASSWORD_RECOVERY_INVALID_MESSAGE });
+            return true;
+          }
+          const consumed = database.prepare(`
+            DELETE FROM password_recovery_codes
+            WHERE user_id = ? AND code_hash = ? AND expires_at > ? AND attempts < ?
+          `).run(
+            account.id,
+            recovery.code_hash,
+            requestTime,
+            PASSWORD_RECOVERY_MAX_ATTEMPTS
+          );
+          if (consumed.changes !== 1) {
+            database.exec('COMMIT');
+            jsonResponse(response, 400, { error: PASSWORD_RECOVERY_INVALID_MESSAGE });
+            return true;
+          }
+          const credential = hashPassword(newPassword);
+          database.prepare(`
+            UPDATE accounts SET password_salt = ?, password_hash = ?,
+              must_change_password = 0, updated_at = ?
+            WHERE id = ?
+          `).run(credential.salt, credential.hash, new Date(requestTime).toISOString(), account.id);
+          database.prepare('DELETE FROM sessions WHERE user_id = ?').run(account.id);
+          database.exec('COMMIT');
+        } catch (error) {
+          database.exec('ROLLBACK');
+          throw error;
+        }
+        jsonResponse(response, 200, { reset: true });
         return true;
       }
 

@@ -324,7 +324,7 @@ const INITIAL_USERS = [
     name: 'Nelka Dilshan',
     roleTitle: 'Senior Finance Executive',
     phone: '070-5407412',
-    email: 'dilshann@fli.lk',
+    email: 'Nelkadilshan28snd@gmail.com',
     supervisorId: 'nayomi',
     isAdmin: false,
     brainColor: 'Blue',
@@ -1609,6 +1609,29 @@ export default function App() {
     if (!response.ok) throw new Error(payload.error || 'Could not change your password.');
   }, []);
 
+  const handleRequestPasswordRecovery = useCallback(async identifier => {
+    const response = await fetch('/api/auth/recovery/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ identifier })
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || 'Could not request a recovery code.');
+    return payload;
+  }, []);
+
+  const handleConfirmPasswordRecovery = useCallback(async (identifier, code, newPassword) => {
+    const response = await fetch('/api/auth/recovery/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ identifier, code, newPassword })
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || 'Could not reset your password.');
+  }, []);
+
   const handleAdminResetPassword = async (userId, temporaryPassword) => {
     const response = await fetch('/api/auth/admin-reset-password', {
       method: 'POST',
@@ -1997,6 +2020,8 @@ export default function App() {
         onLogin={handleLogin}
         onAuthenticated={loadAppDataForUser}
         onChangePassword={handleChangePassword}
+        onRequestPasswordRecovery={handleRequestPasswordRecovery}
+        onConfirmPasswordRecovery={handleConfirmPasswordRecovery}
       />
     );
   }
@@ -3156,7 +3181,9 @@ function LoginScreen({
   forcedUserId,
   onLogin,
   onAuthenticated,
-  onChangePassword
+  onChangePassword,
+  onRequestPasswordRecovery,
+  onConfirmPasswordRecovery
 }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -3167,6 +3194,14 @@ function LoginScreen({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryStep, setRecoveryStep] = useState('request');
+  const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryNotice, setRecoveryNotice] = useState('');
   const passwordUserId = forcedUserId || passwordChangeUserId;
 
   const handleSignIn = async event => {
@@ -3203,6 +3238,51 @@ function LoginScreen({
       setError(changeError.message || 'Could not change your password.');
     } finally {
       setPasswordBusy(false);
+    }
+  };
+
+  const handleRecoveryRequest = async event => {
+    event.preventDefault();
+    setError('');
+    setRecoveryNotice('');
+    setRecoveryBusy(true);
+    try {
+      const result = await onRequestPasswordRecovery(recoveryIdentifier);
+      setRecoveryStep('confirm');
+      setRecoveryNotice(result.message);
+    } catch (recoveryError) {
+      setError(recoveryError.message || 'Could not request a recovery code.');
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const handleRecoveryConfirm = async event => {
+    event.preventDefault();
+    setError('');
+    if (recoveryNewPassword !== recoveryConfirmPassword) {
+      setError('New password and confirmation do not match.');
+      return;
+    }
+    setRecoveryBusy(true);
+    try {
+      await onConfirmPasswordRecovery(
+        recoveryIdentifier,
+        recoveryCode,
+        recoveryNewPassword
+      );
+      setRecoveryMode(false);
+      setRecoveryStep('request');
+      setIdentifier(recoveryIdentifier);
+      setPassword('');
+      setRecoveryCode('');
+      setRecoveryNewPassword('');
+      setRecoveryConfirmPassword('');
+      setRecoveryNotice('Password reset. You can now sign in with your new password.');
+    } catch (recoveryError) {
+      setError(recoveryError.message || 'Could not reset your password.');
+    } finally {
+      setRecoveryBusy(false);
     }
   };
 
@@ -3287,12 +3367,133 @@ function LoginScreen({
                 {passwordBusy ? 'Updating password…' : 'Save new password & Continue'}
               </button>
             </form>
+          ) : recoveryMode ? (
+            <form
+              onSubmit={recoveryStep === 'request' ? handleRecoveryRequest : handleRecoveryConfirm}
+              className="space-y-4"
+            >
+              <div>
+                <h2 className="text-2xl font-black text-slate-900">Reset your password</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  {recoveryStep === 'request'
+                    ? 'We’ll send a one-time code to the email address registered to your account.'
+                    : 'Enter the code from your email and choose a new password.'}
+                </p>
+              </div>
+              {error && (
+                <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {error}
+                </div>
+              )}
+              {recoveryNotice && (
+                <div role="status" className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold">
+                  {recoveryNotice}
+                </div>
+              )}
+              {recoveryStep === 'request' ? (
+                <label className="block text-xs font-extrabold text-slate-700">
+                  Employee username, ID, or registered email
+                  <input
+                    type="text"
+                    autoComplete="username"
+                    maxLength={200}
+                    required
+                    value={recoveryIdentifier}
+                    onChange={event => setRecoveryIdentifier(event.target.value)}
+                    className="mt-1 w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+                  />
+                </label>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-600">
+                    Account: <span className="font-bold">{recoveryIdentifier}</span>
+                  </p>
+                  <label className="block text-xs font-extrabold text-slate-700">
+                    Eight-digit recovery code
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{8}"
+                      maxLength={8}
+                      required
+                      value={recoveryCode}
+                      onChange={event => setRecoveryCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
+                      className="mt-1 w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+                    />
+                  </label>
+                  <label className="block text-xs font-extrabold text-slate-700">
+                    New password
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      required
+                      value={recoveryNewPassword}
+                      onChange={event => setRecoveryNewPassword(event.target.value)}
+                      className="mt-1 w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+                    />
+                  </label>
+                  <label className="block text-xs font-extrabold text-slate-700">
+                    Confirm new password
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      required
+                      value={recoveryConfirmPassword}
+                      onChange={event => setRecoveryConfirmPassword(event.target.value)}
+                      className="mt-1 w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
+                    />
+                  </label>
+                </>
+              )}
+              <button
+                type="submit"
+                disabled={recoveryBusy || !authReady}
+                className="w-full py-3.5 rounded-2xl bg-amber-400 text-[#0D2B5B] font-black text-sm disabled:opacity-60"
+              >
+                {recoveryBusy
+                  ? 'Please wait…'
+                  : recoveryStep === 'request'
+                    ? 'Send recovery code'
+                    : 'Reset password'}
+              </button>
+              <div className="flex items-center justify-between text-xs font-bold">
+                {recoveryStep === 'confirm' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setRecoveryNotice('');
+                      setRecoveryStep('request');
+                    }}
+                    className="text-blue-800 hover:underline"
+                  >
+                    Use a different account
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setRecoveryNotice('');
+                    setRecoveryMode(false);
+                  }}
+                  className="ml-auto text-blue-800 hover:underline"
+                >
+                  Back to sign in
+                </button>
+              </div>
+            </form>
           ) : (
             <form onSubmit={handleSignIn} className="space-y-4">
               <div>
                 <h2 className="text-2xl font-black text-slate-900">Sign In</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Sign in with your employee ID or corporate email and password.
+                  Sign in with your employee ID or registered email and password.
                 </p>
               </div>
 
@@ -3301,10 +3502,15 @@ function LoginScreen({
                   {error || authError}
                 </div>
               )}
+              {recoveryNotice && (
+                <div role="status" className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                  {recoveryNotice}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                  Employee Username / Corporate Email
+                  Employee Username / Registered Email
                 </label>
                 <input
                   type="text"
@@ -3312,7 +3518,7 @@ function LoginScreen({
                   onChange={e => setIdentifier(e.target.value)}
                   autoComplete="username"
                   required
-                  placeholder="Employee ID or corporate email"
+                  placeholder="Employee ID or registered email"
                   className="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#0D2B5B]"
                 />
               </div>
@@ -3337,6 +3543,19 @@ function LoginScreen({
               >
                 {!authReady ? 'Connecting to server…' : busy ? 'Signing in…' : 'Sign In'}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setRecoveryNotice('');
+                  setRecoveryIdentifier(identifier);
+                  setRecoveryStep('request');
+                  setRecoveryMode(true);
+                }}
+                className="w-full text-xs font-bold text-blue-800 hover:underline"
+              >
+                Forgot or need to change your password?
+              </button>
             </form>
           )}
         </div>
@@ -3351,12 +3570,18 @@ function LoginScreen({
             />
           </div>
           <h2 className="text-3xl font-black tracking-tight mb-2">
-            {passwordUserId ? 'Secure Your Account' : 'Hello, Team FLi!'}
+            {passwordUserId
+              ? 'Secure Your Account'
+              : recoveryMode
+                ? 'Recover Your Account'
+                : 'Hello, Team FLi!'}
           </h2>
           <p className="text-xs text-blue-100 max-w-xs leading-relaxed mb-6">
             {passwordUserId
               ? 'Your password is protected on the application server. Choose a password with at least 8 characters.'
-              : 'Your first sign-in uses a temporary password supplied by your administrator. You will be asked to change it before continuing.'}
+              : recoveryMode
+                ? 'Recovery codes are short-lived and can only be used once. Never share your code with anyone.'
+                : 'Your first sign-in uses a temporary password supplied by your administrator. You will be asked to change it before continuing.'}
           </p>
         </div>
       </div>

@@ -118,6 +118,141 @@ test('first sign-in requires a server-stored password change and new password su
   assert.equal(returningLogin.payload.mustChangePassword, false);
 });
 
+test('password recovery mails the registered address, revokes sessions, and consumes the code once', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'fli-password-recovery-'));
+  const databasePath = path.join(directory, 'pinnacle.sqlite');
+  const sentCodes = [];
+  const app = await createTestServer(databasePath, {
+    sendPasswordRecoveryCode: async message => sentCodes.push(message)
+  });
+  t.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const existingSession = await request(app.baseUrl, '/api/auth/login', {
+    method: 'POST',
+    body: { identifier: 'nelka', password: '1234' }
+  });
+  assert.equal(existingSession.response.status, 200);
+
+  const requested = await request(app.baseUrl, '/api/auth/recovery/request', {
+    method: 'POST',
+    body: { identifier: 'FLI-FIN-012', email: 'attacker@example.com' }
+  });
+  assert.equal(requested.response.status, 200);
+  assert.equal(requested.payload.message,
+    'If an account matches, a recovery code has been sent to its registered email address.');
+  assert.equal(sentCodes.length, 1);
+  assert.equal(sentCodes[0].to, 'Nelkadilshan28snd@gmail.com');
+  assert.match(sentCodes[0].code, /^\d{8}$/);
+
+  const database = new DatabaseSync(databasePath);
+  try {
+    const storedCode = database.prepare(`
+      SELECT code_hash FROM password_recovery_codes WHERE user_id = 'nelka'
+    `).get();
+    assert.ok(storedCode);
+    assert.notEqual(storedCode.code_hash, sentCodes[0].code);
+  } finally {
+    database.close();
+  }
+
+  const newPassword = 'Recovered-Nelka-2026';
+  const confirmed = await request(app.baseUrl, '/api/auth/recovery/confirm', {
+    method: 'POST',
+    body: { identifier: 'nelka', code: sentCodes[0].code, newPassword }
+  });
+  assert.equal(confirmed.response.status, 200);
+  assert.equal(confirmed.payload.reset, true);
+
+  const oldSession = await request(app.baseUrl, '/api/auth/session', {
+    cookie: existingSession.cookie
+  });
+  assert.equal(oldSession.response.status, 401);
+
+  const newLogin = await request(app.baseUrl, '/api/auth/login', {
+    method: 'POST',
+    body: { identifier: 'Nelkadilshan28snd@gmail.com', password: newPassword }
+  });
+  assert.equal(newLogin.response.status, 200);
+  assert.equal(newLogin.payload.userId, 'nelka');
+
+  const reused = await request(app.baseUrl, '/api/auth/recovery/confirm', {
+    method: 'POST',
+    body: { identifier: 'nelka', code: sentCodes[0].code, newPassword: 'Another-Password-2026' }
+  });
+  assert.equal(reused.response.status, 400);
+  assert.equal(reused.payload.error, 'The recovery code is invalid or expired.');
+});
+
+test('password recovery conceals unknown accounts, limits code attempts, and expires codes', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'fli-password-recovery-guards-'));
+  let now = Date.now();
+  const sentCodes = [];
+  const app = await createTestServer(path.join(directory, 'pinnacle.sqlite'), {
+    now: () => now,
+    sendPasswordRecoveryCode: async message => sentCodes.push(message)
+  });
+  t.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const unknown = await request(app.baseUrl, '/api/auth/recovery/request', {
+    method: 'POST',
+    body: { identifier: 'not-an-account' }
+  });
+  const known = await request(app.baseUrl, '/api/auth/recovery/request', {
+    method: 'POST',
+    body: { identifier: 'mahasen' }
+  });
+  assert.equal(unknown.response.status, 200);
+  assert.equal(known.response.status, unknown.response.status);
+  assert.deepEqual(known.payload, unknown.payload);
+  assert.equal(sentCodes.length, 1);
+
+  const immediateResend = await request(app.baseUrl, '/api/auth/recovery/request', {
+    method: 'POST',
+    body: { identifier: 'mahasen' }
+  });
+  assert.deepEqual(immediateResend.payload, known.payload);
+  assert.equal(sentCodes.length, 1);
+
+  const invalidCode = sentCodes[0].code === '00000000' ? '00000001' : '00000000';
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const rejected = await request(app.baseUrl, '/api/auth/recovery/confirm', {
+      method: 'POST',
+      body: { identifier: 'mahasen', code: invalidCode, newPassword: 'Valid-Password-2026' }
+    });
+    assert.equal(rejected.response.status, 400);
+  }
+  const blocked = await request(app.baseUrl, '/api/auth/recovery/confirm', {
+    method: 'POST',
+    body: { identifier: 'mahasen', code: sentCodes[0].code, newPassword: 'Valid-Password-2026' }
+  });
+  assert.equal(blocked.response.status, 400);
+
+  now += 10 * 60 * 1000 + 1;
+  const afterExpiry = await request(app.baseUrl, '/api/auth/recovery/request', {
+    method: 'POST',
+    body: { identifier: 'mahasen' }
+  });
+  assert.equal(afterExpiry.response.status, 200);
+  assert.equal(sentCodes.length, 2);
+  now += 10 * 60 * 1000 + 1;
+  const expired = await request(app.baseUrl, '/api/auth/recovery/confirm', {
+    method: 'POST',
+    body: {
+      identifier: 'mahasen',
+      code: sentCodes[1].code,
+      newPassword: 'Valid-Password-2026'
+    }
+  });
+  assert.equal(expired.response.status, 400);
+  assert.equal(expired.payload.error, 'The recovery code is invalid or expired.');
+});
+
 test('application data is stored in SQLite and private petty cash is limited to Dinithi', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'fli-app-data-'));
   const app = await createTestServer(path.join(directory, 'pinnacle.sqlite'));
@@ -371,6 +506,12 @@ test('existing accounts database is migrated before seeding Super User access', 
       updated_at TEXT NOT NULL
     );
   `);
+  const legacyTimestamp = new Date().toISOString();
+  legacyDatabase.prepare(`
+    INSERT INTO accounts
+      (id, emp_code, email, password_salt, password_hash, must_change_password, created_at, updated_at)
+    VALUES ('nelka', 'FLI-FIN-012', 'dilshann@fli.lk', 'legacy-salt', 'legacy-hash', 1, ?, ?)
+  `).run(legacyTimestamp, legacyTimestamp);
   legacyDatabase.close();
 
   const app = await createTestServer(databasePath, {
@@ -387,4 +528,14 @@ test('existing accounts database is migrated before seeding Super User access', 
   });
   assert.equal(superuserLogin.response.status, 200);
   assert.equal(superuserLogin.payload.isSuperUser, true);
+
+  const migratedDatabase = new DatabaseSync(databasePath);
+  try {
+    const account = migratedDatabase.prepare(`
+      SELECT email FROM accounts WHERE id = 'nelka'
+    `).get();
+    assert.equal(account.email, 'Nelkadilshan28snd@gmail.com');
+  } finally {
+    migratedDatabase.close();
+  }
 });
